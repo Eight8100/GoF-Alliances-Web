@@ -1,0 +1,83 @@
+/* GoFAServer: play without the local relay (e.g. on GitHub Pages). If relay/info does not answer, the page's /action, /debug/quote and /relay/*
+   requests go to server-worker.js (server/server.py in Pyodide, saves in this browser's IndexedDB) instead of the network. With the relay
+   (python3 -I re-tools/webspike/relay.py) nothing here changes anything. Load before wire.js / app.js. */
+(function () {
+  "use strict";
+  const nativeFetch = window.fetch.bind(window);
+  const S = window.GoFAServer = { browser: false };
+  let worker = null, seq = 0;
+  const wait = new Map();
+  function ask(m) {
+    if (!worker) {
+      worker = new Worker("server-worker.js", { type: "module" });
+      worker.onmessage = (e) => { const r = e.data, p = wait.get(r.id); if (!p) return; wait.delete(r.id); r.error ? p.rej(new Error(r.error)) : p.res(r); };
+      worker.onerror = (e) => { for (const p of wait.values()) p.rej(new Error(e.message || "the game server did not start")); wait.clear(); };
+    }
+    return new Promise((res, rej) => { const id = ++seq; wait.set(id, { res, rej }); worker.postMessage({ ...m, id }); });
+  }
+  // relay or browser: the relay answers relay/info next to the page (the relay serves the page at /)
+  S.mode = (async () => {
+    if (location.protocol === "file:") return "none";
+    try { const r = await nativeFetch("relay/info", { cache: "no-store" }); if (r.ok && "upstream" in (await r.json())) return "relay"; } catch (e) { /* no relay */ }
+    S.browser = true;
+    return "browser";
+  })();
+  const OURS = /^\/(action|debug\/|relay\/|art\/)/;
+  window.fetch = async function (input, init) {
+    const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    const u = new URL(url, location.href);
+    if (u.origin !== location.origin || !OURS.test(u.pathname) || (await S.mode) !== "browser") return nativeFetch(input, init);
+    if (u.pathname === "/relay/info") return new Response(JSON.stringify({ upstream: "", sandbox: false, mode: "browser" }), { headers: { "Content-Type": "application/json" } });
+    if (u.pathname.startsWith("/art/")) return new Response("the art comes from your imported IPA in the browser version", { status: 404 });
+    const method = ((init && init.method) || (input instanceof Request ? input.method : "GET")).toUpperCase();
+    let body = init && init.body != null ? init.body : input instanceof Request && method === "POST" ? await input.arrayBuffer() : null;
+    if (body != null) body = typeof body === "string" ? new TextEncoder().encode(body) : new Uint8Array(body instanceof ArrayBuffer ? body.slice(0) : body.buffer.slice(body.byteOffset, body.byteOffset + body.byteLength));
+    const r = await ask({ op: "call", method, url: u.pathname + u.search, body });
+    return new Response(r.body, { status: r.status, headers: { "Content-Type": r.type } });
+  };
+  S.status = () => ask({ op: "status" });
+  S.importData = (map, loca) => ask({ op: "import", map: new Uint8Array(map), loca: new Uint8Array(loca) });
+  S.exportSave = async () => {
+    const r = await ask({ op: "export" }), a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([r.bytes], { type: "application/zip" }));
+    a.download = "gofa-save-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".zip";
+    document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  S.importSave = async (file) => ask({ op: "importSave", bytes: new Uint8Array(await file.arrayBuffer()) });
+
+  // the page part: shown only in the browser version (index.html #browserBox, #saveBtns)
+  document.addEventListener("DOMContentLoaded", async () => {
+    if ((await S.mode) !== "browser") return;
+    const $ = (id) => document.getElementById(id), box = $("browserBox"), st = $("ipaState"), btn = $("loginbtn");
+    if (box) box.hidden = false;
+    const saves = $("saveBtns"); if (saves) saves.hidden = false;
+    const refresh = async () => {
+      st.textContent = "starting the game server in this browser (first visit: about 15 MB download) ...";
+      try {
+        const s = await S.status();
+        st.textContent = s.imported ? "Game data imported from your IPA (kept in this browser)." : "Import your own Galaxy on Fire: Alliances 1.16.1 .ipa to play. It is read here, in this browser: nothing is uploaded.";
+        $("ipaPick").hidden = false;
+        $("ipaPickLabel").firstChild.textContent = s.imported ? "import the IPA again " : "choose your .ipa ";
+        if (btn) { btn.disabled = !s.imported; if (!s.imported) btn.title = "import your IPA first"; }
+        return s;
+      } catch (e) { st.textContent = "The game server did not start: " + e.message; if (btn) btn.disabled = true; return null; }
+    };
+    await refresh();
+    $("ipaFile").onchange = async () => {
+      const f = $("ipaFile").files[0]; $("ipaFile").value = ""; if (!f || !window.GoFAArt) return;
+      if (btn) btn.disabled = true;
+      try {
+        const r = await GoFAArt.fromIpa(f, (d, t, s) => { st.textContent = s ? s + " ..." : "converting images " + d + " / " + t; });
+        if (!r.game) throw new Error("no galaxy map or texts inside: this is not the Galaxy on Fire: Alliances 1.16.1 IPA");
+        st.textContent = "Imported: reloading ..."; setTimeout(() => location.reload(), 600);
+      } catch (e) { st.textContent = "Import failed: " + e.message; await refresh(); }
+    };
+    $("saveExport").onclick = () => S.exportSave().catch((e) => alert("Export failed: " + e.message));
+    $("saveImport").onchange = async () => {
+      const f = $("saveImport").files[0]; $("saveImport").value = ""; if (!f) return;
+      if (!confirm("Replace the game saved in this browser with " + f.name + "? (Export your current save first if you want to keep it.)")) return;
+      try { const r = await S.importSave(f); alert("Save imported (" + r.files + " files): the page reloads."); location.reload(); }
+      catch (e) { alert("Import failed: " + e.message); }
+    };
+  });
+})();

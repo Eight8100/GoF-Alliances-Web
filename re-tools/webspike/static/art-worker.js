@@ -45,6 +45,8 @@ self.onmessage = async (e) => {
     }
     let scene3d = null;   // the 3D scene file (175 MB): passed on as it is; art.js keeps it and scene-worker.js reads it
     if (f.scene) { postMessage({ stage: "unpacking the 3D scene" }); scene3d = (await L.readEntry(file, f.scene)).buffer; }
-    postMessage({ finished: true, font, scene3d }, [font, scene3d].filter(Boolean));
+    // the galaxy map and the game texts, for the in-browser game server (server-worker.js builds what re-tools/import_app.py writes to data/)
+    const map = f.map ? (await L.readEntry(file, f.map)).buffer : null, loca = f.loca ? (await L.readEntry(file, f.loca)).buffer : null;
+    postMessage({ finished: true, font, scene3d, map, loca }, [font, scene3d, map, loca].filter(Boolean));
   } catch (err) { postMessage({ error: String(err && err.message || err) }); }
 };

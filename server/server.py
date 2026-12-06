@@ -6408,6 +6408,43 @@ HANDLERS = {int(k[7:]): f for k, f in globals().items() if k.startswith("handle_
 HANDLERS.update({n: handle_login for n in (2010, 2011, 2012, 2013)})
 
 
+class _Call(Handler):
+    """One request without a socket: the same Handler code, with the HTTP plumbing replaced by in-memory buffers."""
+
+    def __init__(self, method, path, body=b"", headers=None, client="127.0.0.1"):   # no super().__init__ (that would read a socket)
+        import email.message
+        import io
+        self.command, self.path, self.request_version = method, path, "HTTP/1.1"
+        self.requestline = f"{method} {path} HTTP/1.1"
+        self.headers = email.message.Message()   # case-insensitive .get, as in the HTTP front
+        for k, v in (headers or {}).items():
+            if k.lower() != "content-length" and k not in self.headers:
+                self.headers[k] = v
+        if "Host" not in self.headers:
+            self.headers["Host"] = "localhost"
+        self.headers["Content-Length"] = str(len(body))
+        self.rfile, self.wfile = io.BytesIO(body), io.BytesIO()
+        self.client_address = (client, 0)
+        self.status, self.reply_headers = 500, {}
+
+    def send_response(self, code, message=None):
+        self.status = code
+
+    def send_header(self, k, v):
+        self.reply_headers[k] = v
+
+    def end_headers(self):
+        pass
+
+
+def call(method, path, body=b"", headers=None, client="127.0.0.1"):
+    """Answer one request without HTTP: -> (status, {header: value}, reply bytes). Used by the in-browser server
+    (Pyodide in a Web Worker, re-tools/webspike/static/server-worker.js); serve.py / __main__ use the socket front."""
+    c = _Call(method.upper(), path, body or b"", headers, client)
+    (c.do_POST if c.command == "POST" else c.do_GET)()
+    return c.status, c.reply_headers, c.wfile.getvalue()
+
+
 if __name__ == "__main__":
     host = bind_host()     # USB link / Wi-Fi address; all interfaces only in GOFA_NET=hosts mode (port 80)
     print("listening on", host, PORT, flush=True)

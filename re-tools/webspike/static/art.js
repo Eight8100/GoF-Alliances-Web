@@ -17,7 +17,19 @@
       const m = e.data;
       if (m.error) { w.terminate(); reject(new Error(m.error)); }
       else if (m.batch) { all.push(...m.batch); if (onProgress) onProgress(m.done, m.total); }
-      else if (m.finished) { w.terminate(); install(all, m.font); source = "imported"; (async () => { let kept = true; try { await put("ui", all); if (m.font) await put("font", m.font); if (m.scene3d) await put("scene3d", new Blob([m.scene3d])); } catch (err) { kept = false; } resolve({ count: urls.size, kept, scene3d: !!m.scene3d }); })(); }
+      else if (m.finished) {
+        w.terminate(); install(all, m.font); source = "imported";
+        (async () => {
+          let kept = true, game = false;
+          try { await put("ui", all); if (m.font) await put("font", m.font); if (m.scene3d) await put("scene3d", new Blob([m.scene3d])); } catch (err) { kept = false; }
+          // in-browser play (no relay): the game server builds its galaxy map and texts from the same IPA (browserserver.js)
+          if (window.GoFAServer && GoFAServer.browser && m.map && m.loca) {
+            if (onProgress) onProgress(0, 0, "building the galaxy map (about half a minute)");
+            try { await GoFAServer.importData(m.map, m.loca); game = true; } catch (err) { reject(new Error("galaxy map: " + err.message)); return; }
+          }
+          resolve({ count: urls.size, kept, scene3d: !!m.scene3d, game });
+        })();
+      }
       else if (m.stage && onProgress) onProgress(0, 0, m.stage);
     };
     w.onerror = (e) => { w.terminate(); reject(new Error(e.message || "import failed")); };

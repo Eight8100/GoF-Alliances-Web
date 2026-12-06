@@ -86,6 +86,7 @@
   <span class="grow"></span>
   <span id="who"></span><span id="lvl" class="muted"></span><span id="cred"></span><span id="sp" class="muted"></span>
   <span id="busy" class="muted" hidden>working…</span>
+  <span id="saveBtns" class="small" hidden><button type="button" id="saveExport" title="Download your game (the save kept in this browser) as a file">Export save</button> <label class="muted" style="cursor:pointer;text-decoration:underline" title="Replace the game kept in this browser with an exported save file">Import save<input type="file" id="saveImport" accept=".zip" hidden></label></span>
 </header>
 <main>
   <section id="loginpanel" class="card">
@@ -97,6 +98,11 @@
       <p class="err" id="loginerr"></p>
       <button class="primary" id="loginbtn" type="submit">Log in</button>
     </form>
+    <div id="browserBox" class="muted small" style="margin-top:10px" hidden>
+      <p id="ipaState">checking ...</p>
+      <p id="ipaPick" hidden><label id="ipaPickLabel" style="cursor:pointer;text-decoration:underline">choose your .ipa <input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label>
+        · the game runs in this browser; your game is saved here (use Export save to keep a copy)</p>
+    </div>
   </section>
   <div id="game" hidden>
     <aside class="card"><h3 style="margin-top:0">Planets</h3><ul id="planets"></ul></aside>
@@ -127,6 +133,7 @@
 </main>
 <div id="port" hidden style="position:fixed;inset:0;background:#000;z-index:100;overflow:hidden"></div>
 <footer>Phase 0 spike: a throwaway client for the legacy protocol. Placeholder text and layout only; no Fishlabs art or text.</footer>
+<script src="browserserver.js"></script>
 <script src="wire.js"></script>
 <script src="help.js"></script>
 <script src="app.js"></script>

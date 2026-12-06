@@ -60,7 +60,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def _go(self, name):
         maybe_reload()
-        getattr(server.Handler, name)(self)
+        if self.path.endswith("/gofa.pac") or not hasattr(server, "call"):   # the PAC answer needs the socket's own address
+            return getattr(server.Handler, name)(self)
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        status, headers, reply = server.call(self.command, self.path, body, dict(self.headers), self.client_address[0])
+        self.send_response(status)
+        for k, v in headers.items():
+            self.send_header(k, v)
+        self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(reply)
 
     def do_POST(self):
         self._go("do_POST")

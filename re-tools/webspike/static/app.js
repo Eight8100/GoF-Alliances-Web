@@ -1477,10 +1477,10 @@
       $("loginerr").append(how + "Start it with: python3 -I re-tools/webspike/relay.py (from the project folder), then open http://localhost:8765/");
       return;
     }
-    const playMode = S.info.mode === "play";
-    $("mode").textContent = playMode ? "play mode (your game is saved on this Mac)" : S.info.sandbox ? "sandbox server (throwaway saves)" : "LIVE server " + (S.info.upstream || "?") + " — saves change";
+    const playMode = S.info.mode === "play" || S.info.mode === "browser", inBrowser = S.info.mode === "browser";
+    $("mode").textContent = inBrowser ? "browser version (your game is saved in this browser)" : playMode ? "play mode (your game is saved on this Mac)" : S.info.sandbox ? "sandbox server (throwaway saves)" : "LIVE server " + (S.info.upstream || "?") + " — saves change";
     $("mode").className = S.info.sandbox || playMode ? "pill ok" : "pill warn";
-    if ($("loginhint")) $("loginhint").textContent = playMode ? "Plays one commander. A new name starts a new game, the same name continues it (saved on this Mac, backed up every hour). Anyone who can open this page can use any name, so keep it on this Mac." : S.info.sandbox ? "Plays one commander on the game server through the relay. A new name starts a fresh game on the sandbox server." : "Plays one commander on the LIVE game server through the relay: its saves change.";
+    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "Plays one commander, with the game server running in this browser. A new name starts a new game, the same name continues it (saved in this browser: Export save keeps a copy)." : playMode ? "Plays one commander. A new name starts a new game, the same name continues it (saved on this Mac, backed up every hour). Anyone who can open this page can use any name, so keep it on this Mac." : S.info.sandbox ? "Plays one commander on the game server through the relay. A new name starts a fresh game on the sandbox server." : "Plays one commander on the LIVE game server through the relay: its saves change.";
     $("tools").hidden = !S.info.sandbox;
     $("alias").value = localStorage.getItem("gofa.alias") || "WebPilot";
     $("loginform").onsubmit = async (ev) => {
