@@ -88,6 +88,13 @@
       linear-gradient(90deg, rgba(120,170,210,.07) 1px, transparent 1px) 0 0 / 6.25vw 6.25vw,
       radial-gradient(ellipse at 30% 45%, #0f2238 0%, #060a12 55%, #000 100%); }
   body.at-login #loginbg.art { background: #000; }
+  /* gentle fade-ins: the panel's parts one after another on load; a part that appears later (unlocked, species choice) fades in when shown */
+  @keyframes lpfade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  body.at-login #loginpanel > *, body.at-login #speciesbox, body.at-login #mode { animation: lpfade .9s ease-out both; }
+  body.at-login #loginpanel > :nth-child(2) { animation-delay: .15s; } body.at-login #loginpanel > :nth-child(3) { animation-delay: .3s; }
+  body.at-login #loginpanel > :nth-child(4) { animation-delay: .45s; } body.at-login #mode { animation-delay: .5s; }
+  body.at-login .err:not(:empty) { animation: lpfade .45s ease-out both; }
+  @media (prefers-reduced-motion: reduce) { body.at-login #loginpanel > *, body.at-login #speciesbox, body.at-login #mode, body.at-login .err { animation: none; } }
   body.needs-ipa #loginform, body.needs-ipa #loginSaves { display: none; }   /* onboarding: name, Play and saves unlock once the IPA is loaded */
   body.needs-ipa #browserBox { border-top: 0; }
   body.needs-ipa #browserBox .lp-text { font-size: 19px; }

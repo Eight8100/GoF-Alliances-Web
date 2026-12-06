@@ -48,7 +48,11 @@
   // the page part: shown only in the browser version (index.html #browserBox, #saveBtns)
   document.addEventListener("DOMContentLoaded", async () => {
     if ((await S.mode) !== "browser") return;
-    const $ = (id) => document.getElementById(id), box = $("browserBox"), st = $("ipaState"), btn = $("loginbtn");
+    const $ = (id) => document.getElementById(id), box = $("browserBox"), btn = $("loginbtn");
+    const stEl = $("ipaState"), st = {   // status line: a new message fades in; only the percentage changing does not
+      set textContent(t) { const same = stEl.textContent.replace(/\d+ %/, "") === t.replace(/\d+ %/, ""); stEl.textContent = t;
+        if (!same && stEl.animate) stEl.animate([{ opacity: 0, transform: "translateY(4px)" }, { opacity: 1, transform: "none" }], { duration: 450, easing: "ease-out" }); },
+      get textContent() { return stEl.textContent; } };
     if (box) box.hidden = false;
     document.body.classList.add("needs-ipa");   // first visit: only the game-file step shows until the IPA is loaded (index.html CSS)
     document.body.classList.add("browser-mode");
