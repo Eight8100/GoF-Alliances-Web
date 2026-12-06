@@ -14,6 +14,7 @@
       const ok = u && await load(u); if (ok) srcs.push(ok);
     }
     if (!srcs.length) return;
+    box.classList.add("art");   // pure black between the images: the placeholder grid is only for before the import
     const slides = srcs.map((s) => { const d = document.createElement("div"); d.className = "slide"; d.style.backgroundImage = "url(\"" + s + "\")"; box.append(d); return d; });
     // one image at a time: fade in from black, zoom slowly the whole time it is visible, fade back to black, then the next one starts
     // (the zoom only restarts while the image is invisible). Web Animations on transform / opacity: run on the compositor, smooth.
