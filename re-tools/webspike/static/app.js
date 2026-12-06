@@ -104,8 +104,8 @@
   function chooseSpecies(alias) {   // the login card asks: 1 Terran, 2 Vossk, 3 Nivelian (the game's species screen is not rebuilt); resolves 0 on cancel
     return new Promise((done) => {
       const box = document.createElement("div"); box.id = "speciesbox"; box.style.cssText = "margin:10px 0";
-      const q = document.createElement("p"); q.textContent = "No commander named \u201c" + alias + "\u201d yet. Choose a species to start a new game (or Cancel and log in as Pilot):"; box.append(q);
-      const gl = document.createElement("p"); gl.textContent = "Commander: ";
+      const q = document.createElement("p"); q.textContent = "New commander \u201c" + alias + "\u201d. Pick your species:"; box.append(q);
+      const gl = document.createElement("p"); gl.textContent = "";
       [["m", "Male"], ["f", "Female"]].forEach(([v, t], i) => { const l = document.createElement("label"); l.style.marginRight = "12px"; const r = document.createElement("input"); r.type = "radio"; r.name = "gender"; r.value = v; r.checked = i === 0; l.append(r, " " + t); gl.append(l); }); box.append(gl);
       const pick = (n) => { newFemale = box.querySelector("input[name=gender]:checked").value === "f"; box.remove(); done(n); };
       [[1, "Terran"], [2, "Vossk"], [3, "Nivelian"], [0, "Cancel"]].forEach(([n, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.marginRight = "8px"; b.onclick = () => pick(n); box.append(b); });
@@ -1478,9 +1478,9 @@
       return;
     }
     const playMode = S.info.mode === "play" || S.info.mode === "browser", inBrowser = S.info.mode === "browser";
-    $("mode").textContent = inBrowser ? "browser version (your game is saved in this browser)" : playMode ? "play mode (your game is saved on this Mac)" : S.info.sandbox ? "sandbox server (throwaway saves)" : "LIVE server " + (S.info.upstream || "?") + " — saves change";
+    $("mode").textContent = inBrowser ? "Playing in your browser" : playMode ? "Playing on this computer" : S.info.sandbox ? "Test server: progress is not kept" : "LIVE server " + (S.info.upstream || "?") + " — saves change";
     $("mode").className = S.info.sandbox || playMode ? "pill ok" : "pill warn";
-    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "The game server runs right here in your browser. A new commander name starts a new game; the same name carries on." : playMode ? "Plays one commander. A new name starts a new game, the same name continues it (saved on this Mac, backed up every hour). Anyone who can open this page can use any name, so keep it on this Mac." : S.info.sandbox ? "Plays one commander on the game server through the relay. A new name starts a fresh game on the sandbox server." : "Plays one commander on the LIVE game server through the relay: its saves change.";
+    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "Build your empire, right here in your browser." : playMode ? "Build your empire. Your progress is saved on this computer." : S.info.sandbox ? "Test server: try anything, nothing is kept." : "Live server: changes are saved for real.";
     $("tools").hidden = !S.info.sandbox;
     $("alias").value = localStorage.getItem("gofa.alias") || "WebPilot";
     $("loginform").onsubmit = async (ev) => {

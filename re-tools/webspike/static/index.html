@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GoFA web spike</title>
+<title>GofA: Revival</title>
 <style>
   :root {
     --bg: #f5f6f8; --panel: #ffffff; --ink: #1c2230; --muted: #667085; --line: #d9dde5; --accent: #2457d6; --accent-ink: #ffffff;
@@ -84,11 +84,10 @@
   body.at-login main { max-width: none; padding: 0; }
   #loginbg { display: none; }
   body.at-login #loginbg { display: block; position: fixed; inset: 0; z-index: 0; overflow: hidden;
-    background: radial-gradient(ellipse at 30% 45%, #12305a 0%, #070b14 55%, #000 100%); }
-  #loginbg .slide { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 2.5s ease; transform-origin: 30% 50%; }
-  #loginbg .slide.on { opacity: 1; animation: lpzoom 16s linear forwards; }
-  @keyframes lpzoom { from { transform: scale(1); } to { transform: scale(1.12); } }
-  @media (prefers-reduced-motion: reduce) { #loginbg .slide.on { animation: none; } }
+    background: linear-gradient(rgba(120,170,210,.07) 1px, transparent 1px) 0 0 / 6.25vw 6.25vw,
+      linear-gradient(90deg, rgba(120,170,210,.07) 1px, transparent 1px) 0 0 / 6.25vw 6.25vw,
+      radial-gradient(ellipse at 30% 45%, #0f2238 0%, #060a12 55%, #000 100%); }
+  #loginbg .slide { position: absolute; inset: 0; background: #000 center / cover no-repeat; opacity: 0; transform-origin: 30% 50%; will-change: transform, opacity; backface-visibility: hidden; }
   body.at-login #loginbg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 35%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.85) 100%); }
   body.at-login #loginpanel { position: relative; z-index: 2; margin: 0 0 0 auto; min-height: 100vh; width: min(600px, 100%); padding: 64px 52px 28px;
     display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: right; }
@@ -119,7 +118,7 @@
 <body class="at-login">
 <div id="loginbg" aria-hidden="true"></div>
 <header>
-  <h1>GoFA web spike</h1>
+  <h1>GofA: Revival</h1>
   <span id="mode" class="pill">connecting…</span>
   <span class="grow"></span>
   <span id="who"></span><span id="lvl" class="muted"></span><span id="cred"></span><span id="sp" class="muted"></span>
@@ -130,23 +129,24 @@
   <section id="loginpanel">
     <div class="lp-head">
       <div class="lp-kicker">Galaxy on Fire: Alliances</div>
-      <h2 class="lp-title">GoFA Revival</h2>
-      <p class="lp-text" id="loginhint">Plays one commander on the game server through the relay. A new name starts a fresh game on the sandbox server.</p>
+      <h2 class="lp-title">GofA: Revival</h2>
+      <p class="lp-text" id="loginhint"></p>
     </div>
     <div id="browserBox" class="lp-step" hidden>
-      <div class="lp-label">1 · Your game files</div>
-      <p class="lp-text" id="ipaState">checking ...</p>
-      <p id="ipaPick" hidden><label class="lp-btn" id="ipaPickLabel"><span id="ipaPickText">Choose your .ipa</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
+      <div class="lp-label">1 · Game file</div>
+      <p class="lp-text" id="ipaState">Loading ...</p>
+      <p id="ipaPick" hidden><label class="lp-btn" id="ipaPickLabel"><span id="ipaPickText">Choose game file (.ipa)</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
     </div>
     <form id="loginform" class="lp-step">
       <label class="lp-label" for="alias"><span class="lp-num">2 · </span>Commander name</label>
-      <input type="text" id="alias" maxlength="24" autocomplete="off">
+      <input type="text" id="alias" maxlength="24" autocomplete="off" placeholder="Your name">
+      <p class="lp-text small">A new name starts a new game. Use the same name to carry on.</p>
       <p class="err" id="loginerr"></p>
       <button class="lp-btn lp-primary" id="loginbtn" type="submit">Play</button>
     </form>
     <div id="loginSaves" class="lp-step" hidden>
-      <div class="lp-label">Your save</div>
-      <p class="lp-text small">Kept in this browser after every move. Export it now and then to keep a copy.</p>
+      <div class="lp-label">Your progress</div>
+      <p class="lp-text small">Saved automatically on this device. Export a copy to keep it safe.</p>
       <div class="lp-row"><button type="button" class="lp-btn" id="saveExport2">Export save</button><label class="lp-btn">Import save<input type="file" id="saveImport2" accept=".zip" hidden></label></div>
     </div>
   </section>

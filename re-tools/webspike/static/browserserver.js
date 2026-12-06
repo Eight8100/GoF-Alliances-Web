@@ -53,22 +53,22 @@
     document.body.classList.add("browser-mode");
     for (const id of ["saveBtns", "loginSaves"]) { const e = $(id); if (e) e.hidden = false; }
     const refresh = async () => {
-      st.textContent = "starting the game server in this browser (first visit: about 15 MB download) ...";
+      st.textContent = "Loading ...";
       try {
         const s = await S.status();
-        st.textContent = s.imported ? "Ready: imported from your .ipa and kept in this browser." : "Pick your own copy of Galaxy on Fire: Alliances 1.16.1 (.ipa). It is read here, in your browser: nothing is uploaded. Takes about a minute.";
+        st.textContent = s.imported ? "Game files loaded. You\u2019re ready to play." : "You need the game file (.ipa) from your own copy of Galaxy on Fire: Alliances 1.16.1. It stays on your device.";
         $("ipaPick").hidden = false;
-        $("ipaPickText").textContent = s.imported ? "Import the .ipa again" : "Choose your .ipa";
+        $("ipaPickText").textContent = s.imported ? "Load the game file again" : "Choose game file (.ipa)";
         if (btn) { btn.disabled = !s.imported; if (!s.imported) btn.title = "import your IPA first"; }
         return s;
-      } catch (e) { st.textContent = "The game server did not start: " + e.message; if (btn) btn.disabled = true; return null; }
+      } catch (e) { st.textContent = "Something went wrong while loading: " + e.message; if (btn) btn.disabled = true; return null; }
     };
     await refresh();
     $("ipaFile").onchange = async () => {
       const f = $("ipaFile").files[0]; $("ipaFile").value = ""; if (!f || !window.GoFAArt) return;
       if (btn) btn.disabled = true;
       try {
-        const r = await GoFAArt.fromIpa(f, (d, t, s) => { st.textContent = s ? s + " ..." : "converting images " + d + " / " + t; });
+        const r = await GoFAArt.fromIpa(f, (d, t, s) => { st.textContent = "Loading the game files" + (t ? " (" + Math.round(100 * d / t) + " %)" : "") + " ..."; });
         if (!r.game) throw new Error("no galaxy map or texts inside: this is not the Galaxy on Fire: Alliances 1.16.1 IPA");
         st.textContent = "Imported: reloading ..."; setTimeout(() => location.reload(), 600);
       } catch (e) { st.textContent = "Import failed: " + e.message; await refresh(); }
