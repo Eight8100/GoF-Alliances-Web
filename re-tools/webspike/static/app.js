@@ -1480,7 +1480,7 @@
     const playMode = S.info.mode === "play" || S.info.mode === "browser", inBrowser = S.info.mode === "browser";
     $("mode").textContent = inBrowser ? "Playing in your browser" : playMode ? "Playing on this computer" : S.info.sandbox ? "Test server: progress is not kept" : "LIVE server " + (S.info.upstream || "?") + " — saves change";
     $("mode").className = S.info.sandbox || playMode ? "pill ok" : "pill warn";
-    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "Build your empire, right here in your browser." : playMode ? "Build your empire. Your progress is saved on this computer." : S.info.sandbox ? "Test server: try anything, nothing is kept." : "Live server: changes are saved for real.";
+    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "Build your empire, right in your browser." : playMode ? "Build your empire. Your progress is saved on this computer." : S.info.sandbox ? "Test server: try anything, nothing is kept." : "Live server: changes are saved for real.";
     $("tools").hidden = !S.info.sandbox;
     $("alias").value = localStorage.getItem("gofa.alias") || "WebPilot";
     $("loginform").onsubmit = async (ev) => {
