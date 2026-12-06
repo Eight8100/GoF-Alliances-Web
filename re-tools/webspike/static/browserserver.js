@@ -50,15 +50,17 @@
     if ((await S.mode) !== "browser") return;
     const $ = (id) => document.getElementById(id), box = $("browserBox"), st = $("ipaState"), btn = $("loginbtn");
     if (box) box.hidden = false;
+    document.body.classList.add("needs-ipa");   // first visit: only the game-file step shows until the IPA is loaded (index.html CSS)
     document.body.classList.add("browser-mode");
     for (const id of ["saveBtns", "loginSaves"]) { const e = $(id); if (e) e.hidden = false; }
     const refresh = async () => {
       st.textContent = "Loading ...";
       try {
         const s = await S.status();
-        st.textContent = s.imported ? "Game files loaded. You\u2019re ready to play." : "You need the game file (.ipa) from your own copy of Galaxy on Fire: Alliances 1.16.1. It stays on your device.";
+        st.textContent = s.imported ? "Game files loaded. You\u2019re ready to play." : "To play, load the game file (.ipa) from your own copy of Galaxy on Fire: Alliances 1.16.1. It stays on your device: nothing is uploaded.";
         $("ipaPick").hidden = false;
         $("ipaPickText").textContent = s.imported ? "Load the game file again" : "Choose game file (.ipa)";
+        document.body.classList.toggle("needs-ipa", !s.imported); $("ipaLabel").textContent = s.imported ? "1 \u00b7 Game file" : "Get started";
         if (btn) { btn.disabled = !s.imported; if (!s.imported) btn.title = "import your IPA first"; }
         return s;
       } catch (e) { st.textContent = "Something went wrong while loading: " + e.message; if (btn) btn.disabled = true; return null; }
