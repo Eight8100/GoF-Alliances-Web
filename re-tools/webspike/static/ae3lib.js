@@ -107,10 +107,12 @@
   // the files the browser game needs from the app: the high-resolution UI textures (+ the .aua companion), the UI font, the 3D scene
   const AUA_RE = /^Payload\/[^/]+\.app\/rgba_high\/high_ipad3_1\.aua$/;
   const UI_RE = /^Payload\/[^/]+\.app\/rgba_high\/high_ipad3_0\.ae3$/, FONT_RE = /^Payload\/[^/]+\.app\/KLAVIKRP\.TTF$/i, SCENE_RE = /^Payload\/[^/]+\.app\/assets_pvrtc\/assets\.ae3$/;
+  const BG_RE = /^Payload\/[^/]+\.app\/rgba_high\/background_race_(terran|vossk|nivelian)\.jpg$/;
   const MAP_RE = /^Payload\/[^/]+\.app\/maps_ios\/1931642559\.map$/, LOCA_RE = /^Payload\/[^/]+\.app\/base_loc$/;   // galaxy map + game texts for the in-browser server (re-tools/import_app.py steps 2-3)
   async function findArt(blob) {   // + the 3D scene file (ae3scene.js reads it)
     const en = await readZip(blob), f = (re) => en.find((x) => re.test(x.name)) || null;
-    return { aua: f(AUA_RE), ui: f(UI_RE), font: f(FONT_RE), scene: f(SCENE_RE), map: f(MAP_RE), loca: f(LOCA_RE) };
+    const bgs = en.filter((x) => BG_RE.test(x.name));   // the three species backgrounds (login screen)
+    return { aua: f(AUA_RE), ui: f(UI_RE), font: f(FONT_RE), scene: f(SCENE_RE), map: f(MAP_RE), loca: f(LOCA_RE), bgs };
   }
   return { parseAe3, textures, readZip, readEntry, findArt, inflateRaw, auaRecords, lz4Block };
 });

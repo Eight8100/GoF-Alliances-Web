@@ -2317,7 +2317,7 @@
     };
     fl.draw();
   }
-  function setRef() { const r = document.getElementById("pRef"); if (r) r.src = "/art/ref/" + ((panels.length && panels[panels.length - 1].ref) || (view === "galaxy" && gal && (GAL_MODES[gal.mode].ref || "Random2_GalDiplomacy.PNG")) || (view === "system" && "Random2_t14.PNG") || "Final.PNG"); }
+  function setRef() { const r = document.getElementById("pRef"); if (r && !(window.GoFAServer && GoFAServer.browser)) r.src = "/art/ref/" + ((panels.length && panels[panels.length - 1].ref) || (view === "galaxy" && gal && (GAL_MODES[gal.mode].ref || "Random2_GalDiplomacy.PNG")) || (view === "system" && "Random2_t14.PNG") || "Final.PNG"); }
 
   /* ---- 3D planet behind the planet screen: gofa3d.js runs the game's own planet + atmosphere shaders (data: re-tools/ae3/export_viewer.py, served
      under /art/3d/, local only). Placement = the stand-in's circle (centre 1030, 840, radius 560 stage px): camera on +Z, fov 0.7, distance chosen
@@ -2708,7 +2708,9 @@
   function build() {
     const font = new FontFace("Klavika", window.GoFAArt && window.GoFAArt.font ? window.GoFAArt.font : "url(/art/font/klavika.ttf)"); font.load().then((f) => document.fonts.add(f)).catch(() => {});
     const root = document.getElementById("port");
-    scaleBox = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", transformOrigin: "0 0" }, root);
+    scaleBox = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", transformOrigin: "0 0", overflow: "hidden" }, root);
+    root.style.background = "radial-gradient(ellipse at 50% 40%, #16314f 0%, #0a1424 45%, #03050a 100%)";   // the page around the framed game screen
+    buildMenu(root);
     stage = scaleBox;
     // background: starfield + planet stand-in (the 3D scene is not rendered yet)
     stage.style.background = "radial-gradient(ellipse at 85% 20%, #14405c 0%, #08101c 38%, #03060c 100%)";
@@ -2751,14 +2753,16 @@
     stage = keep;
     clockIcon = image("server_clock_icon", 262, 1466); text("", 330, 1472, 34, "#ffffff").id = "pClock";
     // reference overlay for alignment work
-    const ref = el("img", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", opacity: 0.45, pointerEvents: "none", display: "none", zIndex: 50 }); ref.src = "/art/ref/Final.PNG"; ref.id = "pRef";
+    const ref = el("img", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", opacity: 0.45, pointerEvents: "none", display: "none", zIndex: 50 }); if (!(window.GoFAServer && GoFAServer.browser)) ref.src = "/art/ref/Final.PNG"; ref.id = "pRef";
     ready = true;
   }
 
-  function fit() {
+  function fit() {   // the game screen a little inside the window, on the gradient, with a thin white frame (3 screen px at any scale)
     const root = document.getElementById("port"); if (!scaleBox) return;
-    const k = Math.min(root.clientWidth / W, root.clientHeight / H);
+    const pad = document.fullscreenElement ? 0 : Math.max(20, Math.round(Math.min(root.clientWidth, root.clientHeight) * 0.045));
+    const k = Math.min((root.clientWidth - 2 * pad) / W, (root.clientHeight - 2 * pad) / H);
     scaleBox.style.transform = "scale(" + k + ")";
+    scaleBox.style.outline = pad ? 3 / k + "px solid #fff" : "none"; scaleBox.style.boxShadow = pad ? "0 0 " + 60 / k + "px rgba(0,0,0,.8)" : "none";
     scaleBox.style.left = Math.max(0, (root.clientWidth - W * k) / 2) + "px"; scaleBox.style.top = Math.max(0, (root.clientHeight - H * k) / 2) + "px";
   }
 
@@ -2785,6 +2789,39 @@
     if (fl) fl.draw();
     if (sp) { sp.draw(); if (sp && sp.q && sp.q.level !== (A().S.planets.get(sp.planet).structures.find((x) => x.slot === sp.slot) || {}).level + 1) { const pl = A().S.planets.get(sp.planet), st = pl.structures.find((x) => x.slot === sp.slot); if (st) A().quote(pl.id, st.type, st.level + 1).then((v) => { if (sp && v) { sp.q = { level: st.level + 1, v }; sp.sig = ""; } }); } }
     if (msg && msg.mode === "list" && msg.sig !== msgSig()) msgList();   // new mail arrived or one was deleted elsewhere
+  }
+
+  // the menu (top left, on the gradient): other views and page options; the game screens themselves have no way back to the page
+  function buildMenu(root) {
+    const btn = el("button", { position: "absolute", left: "12px", top: "12px", zIndex: 20, width: "46px", height: "46px", borderRadius: "10px", border: "2px solid #fff",
+      background: "rgba(6,12,22,.85)", color: "#fff", font: "26px/1 system-ui, sans-serif", cursor: "pointer", padding: "0" }, root);
+    btn.textContent = "\u2630"; btn.title = "Menu"; btn.setAttribute("aria-label", "Menu");
+    const menu = el("div", { position: "absolute", left: "12px", top: "66px", zIndex: 21, minWidth: "240px", padding: "8px", borderRadius: "12px", border: "1px solid rgba(255,255,255,.35)",
+      background: "rgba(6,12,22,.96)", boxShadow: "0 8px 30px rgba(0,0,0,.6)", display: "none", font: "17px/1.3 system-ui, sans-serif" }, root);
+    const hide = () => (menu.style.display = "none");
+    const item = (label, fn) => { const b = el("button", { display: "block", width: "100%", textAlign: "left", padding: "11px 14px", margin: "0", border: "0", borderRadius: "8px",
+      background: "transparent", color: "#fff", font: "inherit", cursor: "pointer" }, menu); b.textContent = label;
+      b.onpointerenter = () => (b.style.background = "rgba(90,130,220,.35)"); b.onpointerleave = () => (b.style.background = "transparent");
+      b.onclick = () => { hide(); fn(); }; return b; };
+    const sep = () => el("div", { height: "1px", background: "rgba(255,255,255,.18)", margin: "6px 4px" }, menu);
+    const page = (tab) => { close(); const t = document.getElementById(tab); if (t) t.click(); };
+    item("Planet", () => { while (panels.length) panels[panels.length - 1].close(); showView("planet"); });
+    item("System view", () => { while (panels.length) panels[panels.length - 1].close(); showView("system"); });
+    item("Galaxy map", () => { while (panels.length) panels[panels.length - 1].close(); openGalaxy(); });
+    sep();
+    item("Simple view (lists)", () => page("tabPlanet"));
+    item("Help texts", () => page("tabHelp"));
+    item("Full screen", () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); });
+    if (window.GoFAServer && window.GoFAServer.browser) {
+      sep();
+      item("Export save", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
+      item("Import save ...", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
+    }
+    sep();
+    item("Log out", () => location.reload());
+    btn.onclick = (e) => { e.stopPropagation(); menu.style.display = menu.style.display === "none" ? "block" : "none"; };
+    document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target) && e.target !== btn) hide(); });
+    document.addEventListener("fullscreenchange", fit);
   }
 
   async function open() {

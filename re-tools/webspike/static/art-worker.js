@@ -43,6 +43,11 @@ self.onmessage = async (e) => {
         if (batch.length >= 50 || i === recs.length - 1) { postMessage({ batch, done: tex.length + i + 1, total: tex.length + recs.length }); batch = []; }
       }
     }
+    if (f.bgs && f.bgs.length) {   // the species backgrounds of the login screen: JPEGs, kept as they are
+      batch = [];
+      for (const en of f.bgs) batch.push([en.name.split("/").pop(), new Blob([await L.readEntry(file, en)], { type: "image/jpeg" })]);
+      postMessage({ batch, done: 0, total: 0 });
+    }
     let scene3d = null;   // the 3D scene file (175 MB): passed on as it is; art.js keeps it and scene-worker.js reads it
     if (f.scene) { postMessage({ stage: "unpacking the 3D scene" }); scene3d = (await L.readEntry(file, f.scene)).buffer; }
     // the galaxy map and the game texts, for the in-browser game server (server-worker.js builds what re-tools/import_app.py writes to data/)

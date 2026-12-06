@@ -1480,7 +1480,7 @@
     const playMode = S.info.mode === "play" || S.info.mode === "browser", inBrowser = S.info.mode === "browser";
     $("mode").textContent = inBrowser ? "browser version (your game is saved in this browser)" : playMode ? "play mode (your game is saved on this Mac)" : S.info.sandbox ? "sandbox server (throwaway saves)" : "LIVE server " + (S.info.upstream || "?") + " — saves change";
     $("mode").className = S.info.sandbox || playMode ? "pill ok" : "pill warn";
-    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "Plays one commander, with the game server running in this browser. A new name starts a new game, the same name continues it (saved in this browser: Export save keeps a copy)." : playMode ? "Plays one commander. A new name starts a new game, the same name continues it (saved on this Mac, backed up every hour). Anyone who can open this page can use any name, so keep it on this Mac." : S.info.sandbox ? "Plays one commander on the game server through the relay. A new name starts a fresh game on the sandbox server." : "Plays one commander on the LIVE game server through the relay: its saves change.";
+    if ($("loginhint")) $("loginhint").textContent = inBrowser ? "The game server runs right here in your browser. A new commander name starts a new game; the same name carries on." : playMode ? "Plays one commander. A new name starts a new game, the same name continues it (saved on this Mac, backed up every hour). Anyone who can open this page can use any name, so keep it on this Mac." : S.info.sandbox ? "Plays one commander on the game server through the relay. A new name starts a fresh game on the sandbox server." : "Plays one commander on the LIVE game server through the relay: its saves change.";
     $("tools").hidden = !S.info.sandbox;
     $("alias").value = localStorage.getItem("gofa.alias") || "WebPilot";
     $("loginform").onsubmit = async (ev) => {
@@ -1491,9 +1491,9 @@
       try {
         await login(alias);
         localStorage.setItem("gofa.alias", alias);
-        $("loginpanel").hidden = true; $("game").hidden = false;
+        $("loginpanel").hidden = true; $("game").hidden = false; document.body.classList.remove("at-login");
         render.all(); loadColonies(); loadTutorial();
-        if (location.hash === "#original") setTimeout(() => $("tabPort").click(), 600);   // play mode opens the page like this: straight into the Original look
+        setTimeout(() => $("tabPort").click(), 600);   // the Original look is the default view (its menu leads to the simple view)
         setInterval(tick, 1000); setInterval(poll, 5000); setInterval(() => refreshAccount().then(() => refreshPlanets(S.order)).then(() => loadColonies()).catch(() => {}), 20000);
       } catch (e) { $("loginerr").textContent = e.message; } finally { btn.disabled = false; }
     };

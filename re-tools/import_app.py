@@ -27,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 TOOLS = os.path.join(ROOT, "re-tools")
 MAP_ID = "1931642559"
 NEEDED = ["Info.plist", "KLAVIKRP.TTF", "base_loc", f"maps_ios/{MAP_ID}.map", "rgba_high/high_ipad3_0.ae3",
-          "rgba_high/high_ipad3_1.aua", "assets_pvrtc/assets.ae3"]
+          "rgba_high/high_ipad3_1.aua", "assets_pvrtc/assets.ae3"] + [f"rgba_high/background_race_{r}.jpg" for r in ("terran", "vossk", "nivelian")]
 STEPS = 7
 
 
@@ -133,6 +133,8 @@ def main():
         out = os.path.join(art, "ui_high")
         shutil.rmtree(out, ignore_errors=True)
         run([sys.executable, "-I", os.path.join(TOOLS, "ae3", "ae3_extract.py"), app, out, "--tier", "high"])
+        for r in ("terran", "vossk", "nivelian"):   # the login screen's backgrounds
+            shutil.copy(os.path.join(app, "rgba_high", f"background_race_{r}.jpg"), out)
 
         step(6, "portraits, item cards and flags")
         out = os.path.join(art, "aua_high")

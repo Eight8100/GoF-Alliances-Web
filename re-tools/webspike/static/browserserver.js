@@ -50,14 +50,15 @@
     if ((await S.mode) !== "browser") return;
     const $ = (id) => document.getElementById(id), box = $("browserBox"), st = $("ipaState"), btn = $("loginbtn");
     if (box) box.hidden = false;
-    const saves = $("saveBtns"); if (saves) saves.hidden = false;
+    document.body.classList.add("browser-mode");
+    for (const id of ["saveBtns", "loginSaves"]) { const e = $(id); if (e) e.hidden = false; }
     const refresh = async () => {
       st.textContent = "starting the game server in this browser (first visit: about 15 MB download) ...";
       try {
         const s = await S.status();
-        st.textContent = s.imported ? "Game data imported from your IPA (kept in this browser)." : "Import your own Galaxy on Fire: Alliances 1.16.1 .ipa to play. It is read here, in this browser: nothing is uploaded.";
+        st.textContent = s.imported ? "Ready: imported from your .ipa and kept in this browser." : "Pick your own copy of Galaxy on Fire: Alliances 1.16.1 (.ipa). It is read here, in your browser: nothing is uploaded. Takes about a minute.";
         $("ipaPick").hidden = false;
-        $("ipaPickLabel").firstChild.textContent = s.imported ? "import the IPA again " : "choose your .ipa ";
+        $("ipaPickText").textContent = s.imported ? "Import the .ipa again" : "Choose your .ipa";
         if (btn) { btn.disabled = !s.imported; if (!s.imported) btn.title = "import your IPA first"; }
         return s;
       } catch (e) { st.textContent = "The game server did not start: " + e.message; if (btn) btn.disabled = true; return null; }
@@ -72,12 +73,15 @@
         st.textContent = "Imported: reloading ..."; setTimeout(() => location.reload(), 600);
       } catch (e) { st.textContent = "Import failed: " + e.message; await refresh(); }
     };
-    $("saveExport").onclick = () => S.exportSave().catch((e) => alert("Export failed: " + e.message));
-    $("saveImport").onchange = async () => {
-      const f = $("saveImport").files[0]; $("saveImport").value = ""; if (!f) return;
+    const exp = () => S.exportSave().catch((e) => alert("Export failed: " + e.message));
+    $("saveExport").onclick = exp; if ($("saveExport2")) $("saveExport2").onclick = exp;
+    const imp = async (inp) => {
+      const f = inp.files[0]; inp.value = ""; if (!f) return;
       if (!confirm("Replace the game saved in this browser with " + f.name + "? (Export your current save first if you want to keep it.)")) return;
       try { const r = await S.importSave(f); alert("Save imported (" + r.files + " files): the page reloads."); location.reload(); }
       catch (e) { alert("Import failed: " + e.message); }
     };
+    $("saveImport").onchange = () => imp($("saveImport"));
+    if ($("saveImport2")) $("saveImport2").onchange = () => imp($("saveImport2"));
   });
 })();
