@@ -2804,20 +2804,12 @@
       b.onpointerenter = () => (b.style.background = "rgba(90,130,220,.35)"); b.onpointerleave = () => (b.style.background = "transparent");
       b.onclick = () => { hide(); fn(); }; return b; };
     const sep = () => el("div", { height: "1px", background: "rgba(255,255,255,.18)", margin: "6px 4px" }, menu);
-    const page = (tab) => { close(); const t = document.getElementById(tab); if (t) t.click(); };
-    item("Planet", () => { while (panels.length) panels[panels.length - 1].close(); showView("planet"); });
-    item("System view", () => { while (panels.length) panels[panels.length - 1].close(); showView("system"); });
-    item("Galaxy map", () => { while (panels.length) panels[panels.length - 1].close(); openGalaxy(); });
-    sep();
-    item("Simple view (lists)", () => page("tabPlanet"));
-    item("Help texts", () => page("tabHelp"));
-    item("Full screen", () => { if (document.fullscreenElement) document.exitFullscreen(); else root.requestFullscreen().catch(() => {}); });
+    // players get the Original look only (owner 2026-12-07): no other views here, just the save and log-out options
     if (window.GoFAServer && window.GoFAServer.browser) {
-      sep();
       item("Export save", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
       item("Import save ...", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
+      sep();
     }
-    sep();
     item("Log out", () => location.reload());
     btn.onclick = (e) => { e.stopPropagation(); menu.style.display = menu.style.display === "none" ? "block" : "none"; };
     document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target) && e.target !== btn) hide(); });
@@ -2833,5 +2825,5 @@
   function close() { while (panels.length) panels[panels.length - 1].close(); document.getElementById("port").hidden = true; document.body.style.overflow = ""; clearInterval(timer); }
   window.addEventListener("resize", fit);
   window.GoFAPort = { rankMode, xpSet, xpState: () => ({ want: RK.want, vb: RK.vb, va: RK.va, frac: RK.frac, top: RK.bar && RK.bar.style.top }), focusTune: (o) => { if (o.sun != null) SYS_FOCUS_SUNFADE = o.sun; if (o.off != null) SYS_FOCUS_OFF = o.off; if (o.pitch != null) SYS_FOCUS_PITCH = o.pitch; if (o.dist != null) SYS_FOCUS_DIST = o.dist; }, planet3d: () => p3, systemState: () => sys, carrierState: () => cv3, galaxyHome, galaxyStartView, open, close, fit, update, openMessages, openCommander, openSettings, openAccounts, openTutorial, openLeaderboards, openSquad, openAllianceProfile, openOptions, openChat, openStructure, openStructureList, openBuildList, loadShips: (c) => loadShips(c), openPlanetList, openFleets, openCarrier: (c) => openCarrier(c), openGalaxy, closeGalaxy, showView, levelBanner, dialog, panel, panels, toggleRef: () => { const r = document.getElementById("pRef"); if (r) r.style.display = r.style.display === "none" ? "block" : "none"; } };
-  window.addEventListener("keydown", (e) => { if (!document.getElementById("port").hidden) { if (e.key === "Escape") { if (panels.length) panels[panels.length - 1].close(); else if (view === "galaxy") showView("system"); else if (view === "system") showView("planet"); else if (view === "carrier") { showView("planet"); openFleets(); } else close(); } if (e.key === "r" && !(e.target && e.target.tagName === "INPUT")) window.GoFAPort.toggleRef(); } });
+  window.addEventListener("keydown", (e) => { if (!document.getElementById("port").hidden) { if (e.key === "Escape") { if (panels.length) panels[panels.length - 1].close(); else if (view === "galaxy") showView("system"); else if (view === "system") showView("planet"); else if (view === "carrier") { showView("planet"); openFleets(); } /* the Original look is the only view: Esc never leaves it */ } if (e.key === "r" && !(e.target && e.target.tagName === "INPUT")) window.GoFAPort.toggleRef(); } });
 })();

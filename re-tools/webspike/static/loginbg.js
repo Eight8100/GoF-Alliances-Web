@@ -8,6 +8,7 @@
   document.addEventListener("DOMContentLoaded", async () => {
     const box = document.getElementById("loginbg"); if (!box) return;
     if (window.GoFAArt) await GoFAArt.ready;
+    if (window.GoFAServer) await GoFAServer.mode;   // browser version: no /art/ui/ fallback (that is the local relay's)
     const srcs = [];
     for (const n of NAMES) {
       const u = (window.GoFAArt && GoFAArt.url(n)) || (window.GoFAServer && GoFAServer.browser ? null : "/art/ui/" + n);

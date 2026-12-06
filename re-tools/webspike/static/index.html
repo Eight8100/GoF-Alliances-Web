@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>GofA: Revival</title>
+<title>GofA: Revival (beta)</title>
 <style>
   :root {
     --bg: #f5f6f8; --panel: #ffffff; --ink: #1c2230; --muted: #667085; --line: #d9dde5; --accent: #2457d6; --accent-ink: #ffffff;
@@ -88,6 +88,8 @@
       linear-gradient(90deg, rgba(120,170,210,.07) 1px, transparent 1px) 0 0 / 6.25vw 6.25vw,
       radial-gradient(ellipse at 30% 45%, #0f2238 0%, #060a12 55%, #000 100%); }
   body.at-login #loginbg.art { background: #000; }
+  .lp-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; margin: 4px 0 14px; }
+  .lp-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, #2f6bff, #6fa0ff); transition: width .6s ease-out; }
   /* gentle fade-ins: the panel's parts one after another on load; a part that appears later (unlocked, species choice) fades in when shown */
   @keyframes lpfade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
   body.at-login #loginpanel > *, body.at-login #speciesbox, body.at-login #mode { animation: lpfade .9s ease-out both; }
@@ -104,6 +106,8 @@
   body.at-login #loginbg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 35%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.85) 100%); }
   body.at-login #loginpanel { position: relative; z-index: 2; margin: 0 0 0 auto; min-height: 100vh; width: min(484px, 100%); max-width: none; padding: 64px 52px 28px;
     display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: right; }
+  .lp-beta { display: inline-block; vertical-align: super; margin-left: 10px; padding: 3px 8px; border: 1px solid #f0a640; border-radius: 6px; color: #f0a640;
+    font-size: 13px; font-weight: 700; letter-spacing: .14em; text-shadow: none; }
   .lp-kicker { font-size: 15px; letter-spacing: .22em; text-transform: uppercase; color: #f0a640; }
   .lp-title { font-size: 46px; line-height: 1.05; margin: 6px 0 10px; white-space: nowrap; font-weight: 700; letter-spacing: .01em; text-shadow: 0 2px 18px #000; }
   .lp-text { font-size: 17px; line-height: 1.5; color: #c9d3e3; margin: 0 0 10px; text-shadow: 0 1px 8px #000; }
@@ -153,12 +157,13 @@
   <section id="loginpanel">
     <div class="lp-head">
       <div class="lp-kicker">Galaxy on Fire: Alliances</div>
-      <h2 class="lp-title">GofA: Revival</h2>
+      <h2 class="lp-title">GofA: Revival<span class="lp-beta">BETA</span></h2>
       <p class="lp-text" id="loginhint"></p>
     </div>
     <div id="browserBox" class="lp-step" hidden>
       <div class="lp-label" id="ipaLabel">Get started</div>
       <p class="lp-text" id="ipaState">Loading ...</p>
+      <div id="ipaBar" class="lp-bar" hidden><i></i></div>
       <p id="ipaPick" hidden><label class="lp-btn" id="ipaPickLabel"><span id="ipaPickText">Choose game file (.ipa)</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
     </div>
     <form id="loginform" class="lp-step">

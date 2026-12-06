@@ -1,20 +1,20 @@
-# GoFA Revival (web version) [WIP]
+# GofA: Revival (beta)
 
 A fan-made revival of **Galaxy on Fire: Alliances**, the iOS strategy game whose servers were shut down. It plays in your browser, with the game server running in your browser too, or on your own computer.
 
-## ▶ Play in your browser
+## ▶ Play in your browser (beta)
 
 **<https://eight8100.github.io/GoF-Alliances-Web/>**
 
 Open the link, pick your own `.ipa` of the game (see below), type a player name and play. Nothing to install. A current desktop Chrome, Edge, Firefox or Safari is needed. The first visit downloads about 15 MB (the Python runtime, [Pyodide](https://pyodide.org), which runs the game server inside the page), and the import of your `.ipa` takes about a minute.
 
 - The `.ipa` is read inside your browser. It is **never uploaded**: the web site only serves this repository's own code.
-- Your game is saved in this browser (IndexedDB) after every action. Use **Export save** at the top of the page to keep a copy, and **Import save** to bring it back or move it to another browser or computer. Clearing the browser's site data deletes the game, so export now and then.
+- Your game is saved in this browser (IndexedDB) after every action. Use **Export save** (on the start screen, or in the ☰ menu while playing) to keep a copy, and **Import save** to bring it back or move it to another browser or computer. Clearing the browser's site data deletes the game, so export now and then.
 - Your game is single-player in this version: it is your own world in your own browser.
 
 The local download below does the same on your own computer, with the saves as files and hourly backups.
 
-> **Work in progress.** Much of the game works (planets, structures, research, fleets, carriers, the galaxy map, the tutorial missions, alliances), but plenty is unfinished or only roughly matches the original. Expect bugs, and expect saves from older versions to break now and then.
+> **Beta: not fully playable yet, and parts look broken.** Much of the game works (planets, structures, research, fleets, carriers, the galaxy map, the tutorial missions, alliances), but plenty is unfinished or only roughly matches the original. Expect bugs, and expect saves from older versions to break now and then.
 
 ## You need your own copy of the game
 

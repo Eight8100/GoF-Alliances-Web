@@ -11,6 +11,7 @@ No game files: players import their own .ipa in the browser (server-worker.js bu
 import hashlib
 import json
 import os
+import re
 import shutil
 import sys
 
@@ -40,8 +41,23 @@ def main():
         shutil.copy2(os.path.join(ROOT, rel), dest)
         h.update(rel.encode() + open(dest, "rb").read())
     json.dump({"version": h.hexdigest()[:12], "files": sorted(files)}, open(os.path.join(out, "py", "manifest.json"), "w"), indent=1)
+    # cache busting: GitHub Pages lets browsers keep files for 10 minutes, so right after a deploy a new page could run old scripts
+    # (e.g. an old import worker). Every local script URL gets ?v=<hash of the site>, so one deploy always loads one matching set.
+    js = sorted(n for n in os.listdir(out) if n.endswith(".js"))
+    sh = hashlib.sha256(h.digest())
+    for n in js + ["index.html", "setup.html"]:
+        if os.path.isfile(os.path.join(out, n)):
+            sh.update(open(os.path.join(out, n), "rb").read())
+    v = sh.hexdigest()[:10]
+    pat = re.compile(r'(["\'])(' + "|".join(re.escape(n) for n in js) + r')\1')
+    for n in js + ["index.html"]:
+        p = os.path.join(out, n)
+        t = open(p, encoding="utf-8").read()
+        t2 = pat.sub(lambda m: m.group(1) + m.group(2) + "?v=" + v + m.group(1), t)
+        if t2 != t:
+            open(p, "w", encoding="utf-8").write(t2)
     open(os.path.join(out, ".nojekyll"), "w").close()   # serve every file as it is
-    print(f"built {out}: page + {len(files)} server files (version {h.hexdigest()[:12]})")
+    print(f"built {out}: page + {len(files)} server files (version {h.hexdigest()[:12]}, scripts ?v={v})")
     return 0
 
 

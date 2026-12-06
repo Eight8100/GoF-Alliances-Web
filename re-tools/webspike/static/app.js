@@ -1491,9 +1491,9 @@
       try {
         await login(alias);
         localStorage.setItem("gofa.alias", alias);
+        if (window.GoFAPort) window.GoFAPort.open();   // the Original look is the only view players get; it covers the page
         $("loginpanel").hidden = true; $("game").hidden = false; document.body.classList.remove("at-login");
         render.all(); loadColonies(); loadTutorial();
-        setTimeout(() => $("tabPort").click(), 600);   // the Original look is the default view (its menu leads to the simple view)
         setInterval(tick, 1000); setInterval(poll, 5000); setInterval(() => refreshAccount().then(() => refreshPlanets(S.order)).then(() => loadColonies()).catch(() => {}), 20000);
       } catch (e) { $("loginerr").textContent = e.message; } finally { btn.disabled = false; }
     };

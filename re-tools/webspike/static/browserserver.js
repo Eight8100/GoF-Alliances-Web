@@ -59,9 +59,11 @@
     for (const id of ["saveBtns", "loginSaves"]) { const e = $(id); if (e) e.hidden = false; }
     const refresh = async () => {
       st.textContent = "Loading ...";
+      const slow = setTimeout(() => { if (/^Loading/.test(stEl.textContent)) st.textContent = "Still loading ... If this does not finish, close any other tabs of this game and reload the page."; }, 30000);
       try {
-        const s = await S.status();
+        const s = await S.status(); clearTimeout(slow);
         st.textContent = s.imported ? "Game files loaded. You\u2019re ready to play." : "To play, load the game file (.ipa) from your own copy of Galaxy on Fire: Alliances 1.16.1. It stays on your device: nothing is uploaded.";
+        if (s.imported && window.GoFAArt) { await GoFAArt.ready; if (!GoFAArt.url("background_race_terran.jpg")) st.textContent = "Game files loaded. Load the game file again to add the background pictures."; }   // imported before the backgrounds were taken from the IPA
         $("ipaPick").hidden = false;
         $("ipaPickText").textContent = s.imported ? "Load the game file again" : "Choose game file (.ipa)";
         document.body.classList.toggle("needs-ipa", !s.imported); $("ipaLabel").textContent = s.imported ? "1 \u00b7 Game file" : "Get started";
@@ -74,10 +76,20 @@
       const f = $("ipaFile").files[0]; $("ipaFile").value = ""; if (!f || !window.GoFAArt) return;
       if (btn) btn.disabled = true;
       try {
-        const r = await GoFAArt.fromIpa(f, (d, t, s) => { st.textContent = "Loading the game files" + (t ? " (" + Math.round(100 * d / t) + " %)" : "") + " ..."; });
+        // one bar for the whole import: images 4-72 %, 3D scene 72-82 %, galaxy map 82-99 % (no count from that step: it creeps), reload 100 %
+        const bar = $("ipaBar"), fill = bar.firstElementChild; let pct = 0, creep = null;
+        const to = (p) => { pct = Math.max(pct, Math.min(100, p)); fill.style.width = pct.toFixed(1) + "%"; };
+        bar.hidden = false; $("ipaPick").hidden = true; to(1); st.textContent = "Reading the game file ...";
+        const r = await GoFAArt.fromIpa(f, (d, t, s) => {
+          if (s && /3D/.test(s)) { to(72); st.textContent = "Loading the 3D models ..."; }
+          else if (s && /galaxy/.test(s)) { to(82); st.textContent = "Building the galaxy map ..."; creep = setInterval(() => to(pct + (99 - pct) * 0.06), 500); }
+          else if (s) to(pct < 4 ? 4 : pct);
+          else if (t) { to(4 + 68 * d / t); if (!/images/.test(st.textContent)) st.textContent = "Loading the images ..."; }
+        });
+        clearInterval(creep);
         if (!r.game) throw new Error("no galaxy map or texts inside: this is not the Galaxy on Fire: Alliances 1.16.1 IPA");
-        st.textContent = "Imported: reloading ..."; setTimeout(() => location.reload(), 600);
-      } catch (e) { st.textContent = "Import failed: " + e.message; await refresh(); }
+        to(100); st.textContent = "Done: starting the game ..."; setTimeout(() => location.reload(), 700);
+      } catch (e) { $("ipaBar").hidden = true; st.textContent = "Import failed: " + e.message; await refresh(); }
     };
     const exp = () => S.exportSave().catch((e) => alert("Export failed: " + e.message));
     $("saveExport").onclick = exp; if ($("saveExport2")) $("saveExport2").onclick = exp;
