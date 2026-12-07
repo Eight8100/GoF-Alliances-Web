@@ -66,7 +66,7 @@
         if (s.imported && window.GoFAArt) { await GoFAArt.ready; if (!GoFAArt.url("background_race_terran.jpg")) st.textContent = "Game files loaded. Load the game file again to add the background pictures."; }   // imported before the backgrounds were taken from the IPA
         $("ipaPick").hidden = false;
         $("ipaPickText").textContent = s.imported ? "Load the game file again" : "Choose game file (.ipa)";
-        document.body.classList.toggle("needs-ipa", !s.imported); $("ipaLabel").textContent = s.imported ? "1 \u00b7 Game file" : "Get started";
+        document.body.classList.toggle("needs-ipa", !s.imported); $("ipaLabel").textContent = s.imported ? "Game file" : "Get started";
         if (btn) { btn.disabled = !s.imported; if (!s.imported) btn.title = "import your IPA first"; }
         return s;
       } catch (e) { st.textContent = "Something went wrong while loading: " + e.message; if (btn) btn.disabled = true; return null; }
