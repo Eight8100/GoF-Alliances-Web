@@ -12,7 +12,7 @@
   const isFem = (opp) => !!A().S.female !== !!opp;
   const bigPortrait = (rank, opp) => "commander_" + speciesName() + "_lvl_" + rank + (isFem(opp) ? "_alt" : "");
   const menuPortrait = (rank, opp) => "commander_menu_" + speciesName() + (isFem(opp) ? "1" : "") + "_" + rank;
-  let stage, scaleBox, ready = false, timer = null, planetLayer = null, clockIcon = null;
+  let stage, scaleBox, frame = null, ready = false, timer = null, planetLayer = null, clockIcon = null;
 
   if (!document.getElementById("pNoSelectCss")) { const st = document.createElement("style"); st.id = "pNoSelectCss"; st.textContent = "#port{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}#port input,#port textarea,#port .psel,#port .psel *{user-select:text;-webkit-user-select:text}"; document.head.append(st); }   // game text is not selectable, only text fields and chat lines
   function el(tag, css, parent) { const e = document.createElement(tag); if (css) Object.assign(e.style, css); (parent || stage).append(e); return e; }
@@ -2708,6 +2708,7 @@
   function build() {
     const font = new FontFace("Klavika", window.GoFAArt && window.GoFAArt.font ? window.GoFAArt.font : "url(/art/font/klavika.ttf)"); font.load().then((f) => document.fonts.add(f)).catch(() => {});
     const root = document.getElementById("port");
+    frame = buildFrame(root);
     scaleBox = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", transformOrigin: "0 0", overflow: "hidden" }, root);
     root.style.background = "radial-gradient(ellipse at 50% 40%, #16314f 0%, #0a1424 45%, #03050a 100%)";   // the page around the framed game screen
     buildMenu(root);
@@ -2757,13 +2758,49 @@
     ready = true;
   }
 
-  function fit() {   // the game screen a little inside the window, on the gradient, with a thin white frame (3 screen px at any scale)
+  /* The frame around the game screen (the look of the game's old web site around its screenshots): a translucent, frosted white band with rounded
+     corners, short breaks in it and a serial-number strip at the top right, then a dark blue gap and the glowing cyan line round the screen.
+     Screen pixels, scaled with the game's size; hidden in full screen. */
+  function buildFrame(root) {
+    const f = el("div", { position: "absolute", pointerEvents: "none", boxSizing: "border-box", display: "none" }, root);
+    f.className = "pframe";
+    if (!document.getElementById("pFrameCss")) {
+      const st = document.createElement("style"); st.id = "pFrameCss";
+      st.textContent = `.pframe{--t:14px;--g:10px;border-radius:calc(var(--t) * 2);border:var(--t) solid rgba(226,234,242,.42);background:rgba(4,26,46,.72);
+        -webkit-backdrop-filter:blur(8px) saturate(1.2);backdrop-filter:blur(8px) saturate(1.2);
+        box-shadow:0 0 0 1.5px rgba(255,255,255,.42),inset 0 0 0 1px rgba(255,255,255,.28),0 14px 60px rgba(0,0,0,.75)}
+        .pframe i{position:absolute;display:block}
+        .pframe .pf-line{inset:calc(var(--g) * .45);border:2px solid #2fd4ff;border-radius:calc(var(--t) * 1.1);box-shadow:0 0 10px rgba(1,212,253,.65),inset 0 0 10px rgba(1,212,253,.35)}
+        .pframe .pf-cut{background:rgba(4,14,24,.5);height:var(--t);top:calc(var(--t) * -1)}
+        .pframe .pf-cut.b{top:auto;bottom:calc(var(--t) * -1)}
+        .pframe .pf-cut.l,.pframe .pf-cut.r{width:var(--t);height:auto;top:auto;left:calc(var(--t) * -1)}
+        .pframe .pf-cut.r{left:auto;right:calc(var(--t) * -1)}
+        .pframe .pf-num{right:calc(var(--t) * 2.4);top:calc(var(--t) * -1);height:var(--t);display:flex;align-items:center;padding:0 6px;
+          font:500 calc(var(--t) * .62)/1 "Klavika","DIN Alternate",Bahnschrift,sans-serif;letter-spacing:.06em;color:rgba(20,30,40,.75);background:rgba(232,238,244,.55)}`;
+      document.head.append(st);
+    }
+    const i = (cls, css) => { const e = document.createElement("i"); e.className = cls; Object.assign(e.style, css || {}); f.append(e); return e; };
+    i("pf-line");
+    i("pf-cut", { left: "7%", width: "3%" }); i("pf-cut b", { left: "4%", width: "2.4%" }); i("pf-cut b", { right: "11%", width: "5%" });
+    i("pf-cut l", { top: "62%", height: "4%" }); i("pf-cut r", { top: "22%", height: "3%" });
+    i("pf-num").textContent = "1931642559 \u00b7 0560 \u00b7 " + new Date().toISOString().slice(2, 10).replace(/-/g, "");
+    return f;
+  }
+
+  function fit() {   // the game screen inside the window, on the gradient, in its frame (buildFrame)
     const root = document.getElementById("port"); if (!scaleBox) return;
-    const pad = document.fullscreenElement ? 0 : Math.max(20, Math.round(Math.min(root.clientWidth, root.clientHeight) * 0.045));
-    const k = Math.min((root.clientWidth - 2 * pad) / W, (root.clientHeight - 2 * pad) / H);
-    scaleBox.style.transform = "scale(" + k + ")";
-    scaleBox.style.outline = pad ? 3 / k + "px solid #fff" : "none"; scaleBox.style.boxShadow = pad ? "0 0 " + 60 / k + "px rgba(0,0,0,.8)" : "none";
-    scaleBox.style.left = Math.max(0, (root.clientWidth - W * k) / 2) + "px"; scaleBox.style.top = Math.max(0, (root.clientHeight - H * k) / 2) + "px";
+    const full = !!document.fullscreenElement, cw = root.clientWidth, ch = root.clientHeight;
+    const t = Math.round(Math.max(8, Math.min(16, Math.min(cw, ch) * 0.016))), g = Math.round(t * 0.75);   // band and gap
+    const pad = full ? 0 : Math.max(24, Math.round(Math.min(cw, ch) * 0.035)) + t + g;
+    const k = Math.min((cw - 2 * pad) / W, (ch - 2 * pad) / H);
+    const x = Math.max(0, (cw - W * k) / 2), y = Math.max(0, (ch - H * k) / 2);
+    scaleBox.style.transform = "scale(" + k + ")"; scaleBox.style.left = x + "px"; scaleBox.style.top = y + "px";
+    scaleBox.style.outline = "none"; scaleBox.style.boxShadow = "none"; scaleBox.style.borderRadius = full ? "0" : t * 0.6 / k + "px";
+    if (frame) {
+      frame.style.display = full ? "none" : "block"; if (full) return;
+      const o = t + g; frame.style.setProperty("--t", t + "px"); frame.style.setProperty("--g", g + "px");
+      Object.assign(frame.style, { left: x - o + "px", top: y - o + "px", width: W * k + 2 * o + "px", height: H * k + 2 * o + "px" });
+    }
   }
 
   function update() {
