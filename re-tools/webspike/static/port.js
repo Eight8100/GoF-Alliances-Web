@@ -2000,7 +2000,9 @@
   /* ---- planet focus in the system view (frame Random_SystemPlanetPanel = Random.MP4 121.2 s; the owner's iPad video trimmmmm.mp4): a tap on a planet flies the
      camera in (0.67 s ease-out quad) while the PLANET side panel slides in from the right (box 1020,176 996 x 1328, rows PLANET STATS / VIEW PLANET /
      RELOCATE FLEET / DELIVER CARGO at y 426 + 172 n: icon x 1114, label x 1176, arrow x 1904); the top left shows the planet's name, its owner in cyan and
-     OWN / ALLIED carriers, the bottom left a back button. The X or back slides the panel out and pulls the camera back (0.33 s), the system name returns. ---- */
+     OWN / ALLIED carriers, the bottom left a back button. The X or back slides the panel out and pulls the camera back (0.33 s), the system name returns.
+     Those four rows are the frame's, an OWN planet. No recording shows another planet's panel: free = COLONIZE PLANET, pirates / players = SEND SPY DRONE and
+     ATTACK PLANET (the final game's button captions and icons; which rows go where is my reading). Each opens the orders dialog. ---- */
   function sysFocus(i, p) {
     if (sys.focused) return; const a = A(); sys.focused = { i, p }; sysFly(i, 0, 1, MOTION.sysIn);
     sys.hdr.forEach((e) => (e.style.display = "none")); sys.bk.style.display = "none"; sys.items.style.visibility = "hidden";   // planet labels off: the name is at the top left
@@ -2013,10 +2015,13 @@
     const back = pressButton("button_back", 108, 1424, 156, 156, () => pp.close(), "Back", F); back.style.pointerEvents = "auto";
     const pp = panel({ rank: true, x: 1020, y: 176, w: 996, h: 1328, icon: "headline_icon_planet", title: "PLANET", headY: 140, closeDx: 96, titleX: 230, crossY: [], onClose: () => sysUnfocus() });
     const rec = a.S.planets.get(p.id), go = (fn) => () => { fn(); };
-    const orders = () => openOrders(ordersFor(p, rec, p.npc ? "pirate base" : (p.own && p.own.label) || "free"));
-    const rows = [["pa_icon_info", "PLANET STATS", orders], ["planet_icon_white", "VIEW PLANET", async () => {
-      if (!p.mine) { orders(); return; } a.S.selected = p.id; try { await a.refreshPlanets([p.id]); } catch (e) { /* the poll catches up */ } pp.close(); showView("planet"); }],
-      ["pa_icon_relocate", "RELOCATE FLEET", orders], ["pa_icon_deliver", "DELIVER CARGO", () => openFleets()]];
+    const target = () => ordersFor(p, a.S.planets.get(p.id) || rec, p.npc ? "pirate base" : (p.own && p.own.label) || "free");
+    const orders = () => openOrders(target()), info = ["pa_icon_info", "PLANET STATS", orders];
+    const rows = p.mine ? [info, ["planet_icon_white", "VIEW PLANET", async () => {
+        a.S.selected = p.id; try { await a.refreshPlanets([p.id]); } catch (e) { /* the poll catches up */ } pp.close(); showView("planet"); }],
+        ["pa_icon_relocate", "RELOCATE FLEET", orders], ["pa_icon_deliver", "DELIVER CARGO", () => openFleets()]]
+      : target().label === "free" ? [info, ["pa_icon_conquer", "COLONIZE PLANET", orders]]
+      : [info, ["sm_icon_spydrones", "SEND SPY DRONE", orders], ["pa_icon_fleet", "ATTACK PLANET", orders]];
     rows.forEach(([ic, label, fn], n) => {
       const cy = 426 + 172 * n - 176;
       const bar = image("list_bg_bar1", 1076 - 1020, cy - 22, { parent: pp.root }); bar.style.width = "820px"; bar.style.opacity = ".55";
