@@ -216,7 +216,7 @@ def handle_2900(req):
 def player_record():
     """Player {1 uint64 id*, 2 string name*, 3 enum 1-4* (race?), 4 enum, 5/7 uint64, 6/9/11 bool,
     8 Timestamp, 10 repeated message}. Types from the serializer (the map wrongly links field 3 to a message)."""
-    # field 7 = leaderboard rank (COMMANDER PROGRESS board; 0 / absent = "You have not yet been ranked.")
+    # field 7 = leaderboard rank (COMMANDER PROGRESS board; 0 / absent = the INFO_LEADERBOARD_NOT_RANKED line)
     aid = alliance_id_of(PLAYER_ID)
     race = next((a.get("race", 1) for a in ACCOUNTS["accounts"] if a["player"] == PLAYER_ID), 1)   # species enum 1-4
     return (pb.v(1, PLAYER_ID) + pb.ld(2, PLAYER["alias"]) + pb.v(3, race) + pb.v(4, 1) + (pb.v(5, aid) if aid else b"")
@@ -224,7 +224,7 @@ def player_record():
 
 
 def handle_111(req):
-    """User info (loader step 5, "Requesting initial player state"). Request is empty;
+    """User info (loader step 5, INFO_SYNC_INITIAL_PLAYER_STATE). Request is empty;
     response 111 = {1 Player*}."""
     return pb.ld(1, player_record())
 
@@ -866,8 +866,8 @@ def sharpshooter():
 
 def defence_bonus(pd_level):
     """Toughness bonus of ships defending their owner's planet (call with the defender's TECHS active): Planetary Defence
-    ("increases the shields of all ships stationed at this planet") x Ship Defence ("the defense bonus on this planet, including
-    all defending carriers"). 2026-11-09: battle reports show defenders at home ~3x stronger than our old model (19 Mar 2015,
+    (DESC_INFOSCREEN_STRUCT_SHIELD_UPGRADE_INFO: every ship at the planet) x Ship Defence (DESC_INFOSCREEN_TECH_SHIP_DEFENSE:
+    defending carriers too). 2026-11-09: battle reports show defenders at home ~3x stronger than our old model (19 Mar 2015,
     5 Oct 2019); PD 20 + Ship Defence 20 + blue carriers gives about that. Returned as the extra share (0 = none)."""
     return (1 + pd_shield(min(pd_level, 20))) * (1 + SHIP_DEF_STEP * TECHS.get(30, 0)) - 1
 
@@ -2683,7 +2683,7 @@ def handle_103(req):
 
 def handle_102(req):
     """Planet states, requested by the client at loader step 8 (empty request, sent with the 281 batch).
-    An empty planet list here = loader error 9 "The current state of the game is not valid"."""
+    An empty planet list here = loader error 9 (ERROR_INVALID_GAME_STATE)."""
     return planet_states()
 
 
@@ -2795,8 +2795,8 @@ def handle_107(req):
     sections[2][77] = 1
     # Section 14 = map: 2 / 3 = min / max corner {1 x double, 2 y double, 3 sector x, 4 sector y}.
     # The bundled map holds sectors 1..39 x 1..39 (a full rectangle) plus a special 0_0 file; the sector
-    # check (0x10073f4a4) needs every cell inside the bounds present, else "The client failed to load the
-    # sector file." (loader step 3). ~32 units per sector.
+    # check (0x10073f4a4) needs every cell inside the bounds present, else ERROR_UNABLE_TO_LOAD_SECTOR_FILE
+    # (loader step 3). ~32 units per sector.
     # 2026-10-15: the galaxy camera clamps to bounds/32 (min 1.00, max 40.00 with 32 / 1280) while system positions
     # in the map files are in sector units x 32 (Murana in sector 15_21 at 475,643; Home in 0_0 at 10,10) -> scale
     # the corners by MAP_BOUND_SCALE (experiment, 32 = corners 1024 / 40960).
@@ -2903,7 +2903,7 @@ def handle_107(req):
         return {1: t, 2: cls, 3: lv}
     sections[5] = {1: [mission_def(t) for t in range(1, 23)]}
     # Section 12 = technologies (laboratory TECH LIST): entry 0x100c6a128 {1 tech enum*, 2 int*, 3 repeated level
-    # 0x100c6a218 {1 tech*, 2 level*, 3 cost block*, 4 {1 int*}*, 5 int*}, 4 int} (field 2 read at 0x100281ddc -> code 1 "Blueprint tech type token cannot be researched"). Opening the tech list looks up
+    # 0x100c6a218 {1 tech*, 2 level*, 3 cost block*, 4 {1 int*}*, 5 int*}, 4 int} (field 2 read at 0x100281ddc -> code 1 INFO_BLUEPRINT_IS_NOT_RESEARCHABLE). Opening the tech list looks up
     # (tech, level) via 0x100272e1c and crashed on the old empty level lists (2026-10-15). Placeholder costs.
     # Field 2 = 1 refuses research outright (code 1, whatever the inventory), so blueprint techs instead list their
     # blueprint item (TECH_ITEM, 1 per level) in the cost block's list 5 ("Requires: <item> Amount 1").
@@ -4097,6 +4097,31 @@ def spy_limits(drones, level, src, target):
 
 # moved to gofa_core/rules/ruleset.py: spy_view
 
+_GAME_TEXT = {}
+
+
+def game_text(key, own, **subs):
+    """A sentence of the game, read from the player's own copy (data/loca_en.tsv, <NAME> placeholders filled from subs);
+    `own` (our words) when there is no copy. The game's sentences are never written into this file."""
+    if not _GAME_TEXT:
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "loca_en.tsv"),
+                      encoding="utf-8") as f:
+                _GAME_TEXT.update(line.rstrip("\n").split("\t", 1) for line in f if "\t" in line)
+        except OSError:
+            pass
+    text = _GAME_TEXT.get(key) or own
+    for name, value in subs.items():
+        text = text.replace(f"<{name}>", str(value))
+    return text.replace("|", "\n")
+
+
+def planet_label(pid):
+    """"System 3" as the page writes it; the id when the map has no name."""
+    name = map_system_name(pid)
+    return f"{name} {map_planet_field(pid, 4, 0)}" if name else str(pid)
+
+
 def spy_lines(name, fleet, troops, res, seen_fleet, seen_troops, seen_res, seen_st=(), level_txt=""):
     total = sum(fleet.values())
     hidden = total - sum(seen_fleet.values())
@@ -4130,7 +4155,9 @@ def handle_327(req):
     reply = [(327, pb.ld(1, req) + pb.v(2, JOB_ID[0])), (103, planet_details(home))]
     chance = spy_success_chance(level, drones)
     if (npc or owner) and random.random() >= chance:
-        add_mail(kind=1, body=f"Our spy attempt on planet {target} failed! Our {drones} spy drone(s) were lost.\n"
+        lead = game_text("MSG_SPY_REPORT_FAILED", "Espionage on planet <PLANET> (<USER>) did not work.",
+                         PLANET=planet_label(target), USER=npc["name"] if npc else player_info(owner)["alias"])
+        add_mail(kind=1, body=f"{lead} Our {drones} spy drone(s) were lost.\n"
                               f"(Success chance {chance:.0%}: upgrade the scanning array and/or send more drones.)")
         save_state()
         print(f"   spy: {drones} drones on {target} FAILED ({chance:.0%}, scanner L{level})", flush=True)
@@ -4154,8 +4181,10 @@ def handle_327(req):
         seen = spy_view(fleet, troops, res, sts, lim)
         lines = spy_lines(name, fleet, troops, res, *seen, level_txt=ltxt)
         if detected:
-            lines.insert(0, "Our espionage was successful, but our spy drones were detected! Luckily, we remain "
-                            "anonymous." if anonymous else "Our espionage was successful, but we have been detected as spies!")
+            key, own = (("MSG_SPY_REPORT_SUCCESS_DETECTED_ANONYMOUS", "Planet <PLANET> (<USER>): intel obtained. The drones "
+                         "were noticed, but not traced to us.") if anonymous else
+                        ("MSG_SPY_REPORT_SUCCESS_DETECTED", "Planet <PLANET> (<USER>): intel obtained, but they know it was us."))
+            lines.insert(0, game_text(key, own, PLANET=planet_label(target), USER=name))
         if SPY_MAIL_KIND[0]:   # the report shows "?" for a resource it did not get and counts the structures sent
             add_mail(kind=SPY_MAIL_KIND[0], body="ESPIONAGE", spy={"owner": npc["id"] if npc else owner, "name": name, "planet": target,
                      "res": {**seen[2], **({4: seen[1]} if seen[1] is not None else {})}, "fleet": seen[0],
@@ -4167,15 +4196,15 @@ def handle_327(req):
         if detected and owner:
             who = "an unknown commander" if anonymous else player_info(me)["alias"]
             with as_player(owner):
-                if SPY_MAIL_KIND[0]:   # 2019 recording (Spy Report.MP4): the spied player gets the SAME kind-6 report ("Espionage
-                    # detected on <planet>", "Someone spied on planet ..., and got classified information") with what the drones saw;
+                if SPY_MAIL_KIND[0]:   # 2019 recording (Spy Report.MP4): the spied player gets the SAME kind-6 report (espionage
+                    # detected header, MSG_GOT_SPIED_SUCCESS lead) with what the drones saw;
                     # the spy player field (2) names the spy unless the detection was anonymous
                     add_mail(kind=SPY_MAIL_KIND[0], body="ESPIONAGE",
                              spy={"owner": owner, "name": name, "planet": target,
                                   "res": {**seen[2], **({4: seen[1]} if seen[1] is not None else {})}, "fleet": seen[0],
                                   "structures": seen[3],
                                   "spier": {"id": 0 if anonymous else me, "alias": "" if anonymous else who},
-                                  "f4": 2 if anonymous else 3})   # details field 4 picks the lead on the real client (iPad sweep 2026-11-15): 2 = "Someone spied on planet X, and got classified information", 3 = "<USER> spied on planet X, and obtained classified information." (1 / 7 / 8 = the generic error text)
+                                  "f4": 2 if anonymous else 3})   # details field 4 picks the lead on the real client (iPad sweep 2026-11-15): 2 = MSG_GOT_SPIED_SUCCESS, 3 = MSG_GOT_SPIED_SUCCESS_DETECTED (1 / 7 / 8 = the generic error text)
                 else:
                     add_mail(kind=1, body=f"Enemy spy drones from {who} were detected near planet {target}. They got away "
                                           f"with intel - expect an attack.")
@@ -4300,7 +4329,7 @@ DIG_TIMER_KIND = 9   # guess (1-8 used by other jobs)
 _PTYPE = {}
 # Abundance (2026-11-03): map planet field 8 = repeated {1 resource 1 metal / 2 gas / 3 crystal / 5 spy drones,
 # 2 level 1-9, 3 float 1.0-5.0 (= 0.5 + 0.5 x level)}; levels differ per resource, none is 0 in the release map.
-# Client: extractor info "Abundance level influence bonus". The Terran home system is sector 0_0 of the map.
+# Client: the extractor info lists a bonus for the abundance level. The Terran home system is sector 0_0 of the map.
 _PABUND = {}
 
 
@@ -4478,7 +4507,7 @@ def handle_254(req):
 def handle_247(req):
     """Delete (demolish) a carrier {1 carrier id} (sender 0x1002beb28, sent from the carrier view's confirm dialog
     0x100366818). No 247 response type exists (only 9247 {1 code, 2 echo}). Everything aboard is lost (game text
-    INFO_REALLY_DEMOLISH_CARRIER: "will also destroy all ships, troops, resources and artifacts on board"); then the
+    INFO_REALLY_DEMOLISH_CARRIER); then the
     planet (103) and the fleet list (109) are pushed. Refused while it travels or moves (code 1, assumed)."""
     f = {n: v for n, wt, v in pb.fields(req)}
     c = next((c for c in carriers_now() if c["id"] == f.get(1)), None)
@@ -4613,7 +4642,7 @@ def handle_278(req):
     f = {n: v for n, wt, v in pb.fields(req)}
     t, n = f.get(1, 0), max(1, f.get(2, 1))
     n = min(n, CREDITS_BOX[0] // item_price(t)) if t not in (4, 5) else 0   # guide: carrier blueprints only come from missions
-    if n <= 0:   # 9278 {1 code, 2 echo}; the panel then times out with "Unable to purchase requested item(s)."
+    if n <= 0:   # 9278 {1 code, 2 echo}; the panel then times out (ERROR_ITEM_PURCHASE_TIMED_OUT)
         print(f"   item {t}: costs {item_price(t)}, have {CREDITS_BOX[0]} credits - refused", flush=True)
         return [(9278, pb.v(1, 1) + pb.ld(2, req)), (115, handle_115(b""))]
     CREDITS_BOX[0] -= n * item_price(t)

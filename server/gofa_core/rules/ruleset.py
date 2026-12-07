@@ -457,7 +457,7 @@ ORDER_COLONIZE = 6   # 203 order: 6 = COLONIZE PLANET (seen 2026-10-15: carrier 
 
 # Planet limit (user's notes from the original, 2026-11-02: taking more planets "was locked behind the governance perk
 # which increased how many planets you could hold"). The client's limit 0x10054758c = statics s26 level field 3 +
-# GOVERNANCE skill bonus (skill 25 = PLANET_MANAGEMENT, "Planet limit expanded by <LEVEL>", level field 11) + planet
+# GOVERNANCE skill bonus (skill 25 = PLANET_MANAGEMENT, level field 11) + planet
 # extender items (type 1) x item def field 3. The server now refuses colonising / conquering past it.
 PLANET_MGMT_SKILL, PLANET_EXTENDER_ITEM = 25, 1
 
@@ -550,7 +550,7 @@ CARRIER_F11 = 100   # carrier level field 11: travel efficiency percent (divides
 CARRIER_TIER_SPEED = {0: 100, 1: 150, 2: 125, 3: 190} if os.environ.get("GOFA_TIER_SPEED", "1") != "0" else {0: 100, 1: 100, 2: 100, 3: 100}
 
 
-# Game text (INFO - MY ALLIANCE): "a maximum of 49 members ... each senior officer extending the member limit by 7";
+# Game text (DESC_INFOSCREEN_ALLIANCE_MY_ALLIANCE): at most 49 members, each senior officer adds 7 to the limit;
 # the panel lists field 28 as "Member/Senior Officer" -> 7 per leader / senior officer, 6 senior officers = 7 x 7 = 49.
 # Was 50 / 10 (placeholders). 2026-10-27.
 ALLIANCE_MEMBER_CAP = 7
@@ -590,7 +590,7 @@ JUMPGATE_START_PLANET = int(os.environ.get("GOFA_START_PLANET", 1500210001101)) 
 
 # Home-system lock (user's notes from the original, 2026-11-02: "Once you did the tutorial, you had the option to leave
 # your home system which would place you in a RANDOM place in the galaxy map"). Until the home-system tutorial missions
-# below are done, 241 is refused with 9241 {1 code, 2 request}: the client shows "Unable to open jumpgate." and the galaxy
+# below are done, 241 is refused with 9241 {1 code, 2 request}: the client shows ERROR_CANNOT_OPEN_JUMPGATE and the galaxy
 # map (with its jumpgates) stays closed. Players who already have a start planet are not affected.
 GATE_LOCK = os.environ.get("GOFA_GATE_LOCK", "1") == "1"
 
@@ -680,7 +680,7 @@ VOID_ARTIFACT_ITEMS = (10, 11, 12)                                              
 # Void raids (2026-11-13): the ordinary pirate raid timer (RAID_MIN..RAID_MAX per colony) can be answered by a Void instead of the pirates when a Void
 # planet with ships lies within VOID_RAID_RANGE map units (sectors are 30 wide) of the colony. The raiding party is a share of that planet's ships;
 # a repelled raid destroys the party (the Void loses those ships; the gate planet builds new ones), a lost one costs the colony the usual 30 % of its
-# stationed ships and 10 % of each resource. Species text: Voids "ravage and exploit as many high-level planets as their fleets can seize".
+# stationed ships and 10 % of each resource. Species text (DESC_INFOSCEEN_PROFILE_SPECIES_ROBOTS): the Voids plunder good planets.
 VOID_RAIDS = os.environ.get("GOFA_VOID_RAIDS", "1") == "1"
 VOID_RAID_RANGE = float(os.environ.get("GOFA_VOID_RAID_RANGE", "90"))            # map units from the Void planet to the colony (3 sectors)
 VOID_RAID_CHANCE = float(os.environ.get("GOFA_VOID_RAID_CHANCE", "0.5"))         # share of the due raids a Void in range takes over from the pirates
@@ -761,7 +761,7 @@ CITADEL_ITEM = {7: 12, 8: 10, 9: 11}   # planet type -> artifact item (12 blue, 
 
 # Coloured / Void carriers (2026-10-18). Carrier types: per tier (MK I 1-4, MK II 5-8, MK III 9-12, VOID 13-16) base,
 # +1 BLUE, +2 RED, +3 YELLOW (caption switch 0x100242e40). The Carriers tab only builds the base types; a coloured carrier
-# is an UPGRADE of an existing one ("Equip a carrier with an artifact"): request 213 {1 carrier id, 2 level, 3 colour
+# is an UPGRADE of an existing one (TUTORIAL_UPGRADE_CARRIER): request 213 {1 carrier id, 2 level, 3 colour
 # 1 red / 2 blue / 3 yellow}. Client check 0x1002c9f14 (codes: 7 level > statics s2 field 24, 6, 5 resources, 4 carrier
 # busy, 2 not enough of a cost-block list-5 item, 8) maps colour x tier to the target type via table 0x100c7b980 and
 # looks up the TARGET type's statics s3 level -> its cost block, whose list 5 holds the artifact. Void carriers (13) need
@@ -805,8 +805,8 @@ OFFSET_COLOUR = {v: k for k, v in COLOUR_OFFSET.items()}
 # blue; only that one point is known, the other tiers are assumed the same). Yellow: MK I / II +24 % at level 1 then
 # +4 % per level (MK II level 20 = 100 %, seen), MK III +4 % per level (level 20 = 80 %, seen), VOID level 20 = 150 %
 # (seen; 7.5 % per level assumed).
-# Red / blue = RED_BLUE_BASE + step x level (2026-11-07, Discord screenshots): MK III red L20 "attack and accuracy of bombers and
-# fighters by 25%", MK I red L2 7 %, VOID L20 65 % -> 5 + 1 x L (MK I-III; MK II assumed the same) and 5 + 3 x L (VOID).
+# Red / blue = RED_BLUE_BASE + step x level (2026-11-07, Discord screenshots): MK III red L20 +25 % attack / accuracy (bombers,
+# fighters), MK I red L2 7 %, VOID L20 65 % -> 5 + 1 x L (MK I-III; MK II assumed the same) and 5 + 3 x L (VOID).
 RED_BLUE_BASE = 5.0
 
 RED_BLUE_PCT = float(os.environ.get("GOFA_RED_PCT", "1.0"))   # % per upgrade level, red and blue, MK I-III
@@ -870,7 +870,7 @@ def escape_chance(ctype, level, behaviour):
 
 # Item def fields 2-9 (statics s20 and the 272 def): field 5 = hide in ITEMS tab (must be 0), field 3 = what one limit
 # extender adds (client 0x10054758c: limit = s26 level field + skill + owned x def field 3, getter 0x10001907c @+0xc).
-# Original: planets +1, carriers +1, ships +150 ("Increases our current ship limit by 150."), groups +1.
+# Original: planets +1, carriers +1, ships +150 (DESC_INVENTORY_ITEM_PILOT_SCHOOL), groups +1.
 EXTENDER_AMOUNT = {1: 1, 2: 1, 3: 150, 18: 1}
 
 
