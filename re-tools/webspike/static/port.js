@@ -244,22 +244,31 @@
   function dialog(title, body) {   // the information dialog of IMG_4225: box 127,168 1792 x 1200, dimmed screen behind
     const p = panel({ x: 127, y: 168, w: 1792, h: 1200, icon: "headline_icon_info", title, headY: 140, closeDx: 97, titleX: 239, crossY: [383, 661, 937, 1215], dim: true, ref: "IMG_4225.PNG" });
     hline(p.root, 36, 162, 1792 - 73);
-    text(body, 57, 192, 43, "#fff", { whiteSpace: "pre-wrap", width: "1060px", lineHeight: "49px", textShadow: "none" }, p.root);
+    const sc = scroller(p.root, 57, 192, 1100, 970, 1792 - 62);   // long info texts scroll
+    sc.setHeight(text(body, 0, 0, 43, "#fff", { whiteSpace: "pre-wrap", width: "1060px", lineHeight: "49px", textShadow: "none" }, sc.inner).offsetHeight + 8);
     return p;
   }
+  /* ---- the game's help texts (help.js holds the key names, the words come from the player's own copy). The final release opens them with its round "i"
+     buttons and the structure panel's INFO tab; before: lines of ours put above the game's text ---- */
+  // a sentence of the game, from the player's own copy; `own` (our words) stands in while the texts are not loaded
+  const gameText = (key, subs, own) => (window.GoFAHelp && window.GoFAHelp.say(key, subs)) || own || "";
+  function helpDialog(kind, id, title, subs, before) {
+    const H = window.GoFAHelp;
+    const show = () => { const e = H && H.entry(kind, id, subs); dialog(title || (e ? e.name.toUpperCase() : "INFORMATION"), [before, e ? e.paras.join("\n\n") : "The game's text for this is not available."].filter(Boolean).join("\n\n")); };
+    if (H && !H.ready) H.load().then(show); else show();
+  }
+  const infoButton = (parent, cx, cy, [kind, id, title, subs]) => pressButton("button_small_info", cx, cy, 128, 128, () => helpDialog(kind, id, title, subs), "Information", parent);
 
   /* ---- Messages: full panel 16,16 2016 x 1504 (frame from the owner's recording "Spy Report", 28/06/19). The opened message follows that frame
      (kind icon, kind, subject, date; scrolling body; DELETE bar). No final-release picture of the message LIST exists, so the list repeats the
      same row for every message (an assumption, marked in the README). ---- */
   const KIND = { 1: ["Message", "icon_filter_player_big"], 3: ["Battle Report", "icon_filter_battle_big"], 4: ["Mission Report", "icon_filter_mission_big"], 5: ["Server Message", "icon_filter_server_big"], 6: ["Spy Report", "icon_filter_spyreport_big"] };
-  const SPY_NOTE = "Note: To increase the chances and results of successful espionage, we should upgrade our scanning array and/or use more spy drones per attempt! If we spy on a planet or an incoming fleet, an increased number of drones will also result in a higher amount of identified objects (partaking attackers and different places of departure). However, this will also increase the chance of detection!";
   /* ---- battle report (kind 3): texts are the game's own (data/loca_en.tsv INFO_BATTLE_RESULT_*, CAPTION_*); layout from the final-release iPad frames
      in reference/discord-20261107 (2015-10-09_21.33.33: result text, LOCATION + EXPERIENCE POINTS, PARTICIPANTS, BATTLE OUTCOME; 2015-10-09_22.47.04 and
      2015-10-02_09.32.25: the ship table, Before: / After: for the attacker then the defender) at 2 x their pixels. The part between BATTLE OUTCOME and
      the table was never seen: the outcome lines there are built from the game's captions. ---- */
-  const BR = { ongoing: "The fleets are gathering again and the battle is continued soon. We can use the break to send reinforcements or retreat our fleets.",
-    winS: "We have won the space battle without a ground battle taking place.", winSG: "We have won the space and ground battle.", winSLG: "We have won the space battle but lost the ground battle.",
-    winSB: "We have won the space battle and finished planetary bombardment.", lost: "We have lost the space battle.", lostWG: "You've lost the space battle but won the ground battle" };
+  const BR = { ongoing: "ONGOING", winS: "WIN_SPACE_NO_GROUND", winSG: "WIN_SPACE_AND_GROUND", winSLG: "WIN_SPACE_LOST_GROUND",
+    winSB: "WIN_SPACE_AND_BOMBING", lost: "LOST_SPACE", lostWG: "LOST_SPACE_WON_GROUND" };   // INFO_BATTLE_RESULT_*
   const BATTLE_XP = { 1: 6, 2: 30, 3: 54, 4: 270, 5: 18, 6: 90, 8: 36, 9: 180 };   // XP per destroyed ship (statics s9 ship field 14 = ruleset SHIP_XP): the original client summed these over the destroyed enemy ships
   const BR_ROWS = [[1, "Fighter MK I:", "ship-icon_fighterI"], [2, "Fght. MK II:", "ship-icon_fighterII"], [3, "Interceptor MK I:", "ship-icon_interceptorI"], [4, "Incpt. MK II:", "ship-icon_interceptorII"],
     [5, "Bomber MK I:", "ship-icon_bomberI"], [6, "Bmbr. MKII:", "ship-icon_bomberII"], [8, "Freighter MK I:", "ship-icon_freighterI"], [9, "Freigh. MK II:", "ship-icon_freighterII"]];
@@ -339,13 +348,14 @@
       const d = S.details.get(id), RI = { 1: "res_icon_metal", 2: "res_icon_gas", 3: "res_icon_crystal" }, fmtN = (n) => fmt(n);
       if (m.from) para("From: " + m.from, SKY);
       if (d && d.variant === 6) {
-        // the spied player's copy: details field 4 picks the lead (real client, iPad sweep 2026-11-15): 2 "Someone spied on planet P, and got classified information" (anonymous),
-            // 3 "<USER> spied on planet P, and obtained classified information.", 4 "<USER> spied on planet P, but did not obtain any information." (USER = field 2); the own report (1) has none
+        // the spied player's copy: details field 4 picks the lead (real client, iPad sweep 2026-11-15): 2 = spier unknown, 3 = spier named and succeeded,
+            // 4 = spier named and failed (MSG_GOT_SPIED_*; USER = field 2); the own report (1) has none
             const meta = planetMeta(d.planet), pl = meta ? meta.name : String(d.planet), who = d.spier || "Someone";   // the planet's name from field 1 (real client: Bywedi2), not the owner's name
             if (!meta && (msg.retry = (msg.retry || 0) + 1) <= 8) setTimeout(() => { if (msg && msg.mode === "open" && msg.id === id) body(); }, 500);   // it comes with its sector
-            if (d.f4 === 2) lead("Someone spied on planet " + pl + ", and got classified information"); else if (d.f4 === 3) lead(who + " spied on planet " + pl + ", and obtained classified information."); else if (d.f4 === 4) lead(who + " spied on planet " + pl + ", but did not obtain any information.");
+            const sk = { 2: "MSG_GOT_SPIED_SUCCESS", 3: "MSG_GOT_SPIED_SUCCESS_DETECTED", 4: "MSG_GOT_SPIED_FAILED_DETECTED" }[d.f4];
+            if (sk) lead(gameText(sk, { USER: who, PLANET: pl }, who + " spied on " + pl + "."));
         y = 167; text("LOCATION:", 32, y, F, SKY, T, sc.inner); text(pl, 431, y, F, "#fff", T, sc.inner);
-        y = 300; para(SPY_NOTE, SKY, 30); y = Math.max(y, 417);
+        y = 300; para(gameText("MSG_NOTE_SPY_REPORT"), SKY, 30); y = Math.max(y, 417);
         const res = d.resources.filter((r) => r.type < 4), troops = d.resources.filter((r) => r.type === 4);
         section("RESOURCES:"); res.forEach((r) => item(RI[r.type], (a.RES[r.type] || "Type " + r.type) + ":", fmtN(r.amount))); endSection();
         if (troops.length) { section("UNITS:"); troops.forEach((r) => item("marines-icon", "Troops", fmtN(r.amount))); endSection(); }
@@ -368,7 +378,7 @@
         const [E0, E1] = meAtt ? [D0, D1] : [A0, A1];
         const xp = Object.keys(E0).reduce((t, k) => t + Math.max(0, E0[k] - (E1[k] || 0)) * (BATTLE_XP[k] || 0), 0);
         const gWon = d.ground ? (meAtt ? gr === 1 : gr !== 1) : false;   // did we win the ground battle (the result is the attacker's view)
-        para(BR[ongoing ? "ongoing" : won ? (d.ground ? (gWon ? "winSG" : "winSLG") : meAtt && d.bombed ? "winSB" : "winS") : (gWon ? "lostWG" : "lost")], "#fff");
+        para(gameText("INFO_BATTLE_RESULT_" + BR[ongoing ? "ongoing" : won ? (d.ground ? (gWon ? "winSG" : "winSLG") : meAtt && d.bombed ? "winSB" : "winS") : (gWon ? "lostWG" : "lost")]), "#fff");
         const ly = y, meta = planetMeta(d.planet);
         if (!meta && (msg.retry = (msg.retry || 0) + 1) <= 8) setTimeout(() => { if (msg && msg.mode === "open" && msg.id === id) body(); }, 500);   // the planet's name comes with its sector
         text("LOCATION:", 32, ly + 38, F, SKY, T, sc.inner);
@@ -461,7 +471,6 @@
     }
   }
   const SKILL_ROWS = [[13, "PLANETARY CONSTRUCTION"], [14, "ENGINEER"], [25, "GOVERNANCE"], [26, "SUPREME COMMAND"], [27, "SQUADRON"], [29, "CARTOGRAPHY"], [24, "SHARPSHOOTER"], [28, "SMUGGLER"], [23, "STORAGE SPECIALIST"], [30, "BARGAINING"], [16, "METAL SPECIALIST"], [17, "GAS SPECIALIST"], [18, "CRYSTAL SPECIALIST"]];   // id -> caption from the client (FUN_1005b13e4: CAPTION_UPPER_SKILL_*, texts from loca); order: the first seven as in frame Random_CommanderSkills2, the rest a guess
-  const SKILL_INFO = { 13: "Next skillpoint reduces the construction times and costs of structures and upgrades.", 14: "Next skillpoint reduces the construction times and costs of ships, carriers, troops, spy drones and techs.", 16: "Next skillpoint increases the metal extraction rate.", 17: "Next skillpoint increases the gas extraction rate.", 18: "Next skillpoint increases the crystal extraction rate.", 23: "Next skillpoint increases storage capacity on all planets.", 24: "Next skillpoint increases the accuracy of all ship types.", 25: "Next skillpoint increases our planet limit.", 26: "Next skillpoint increases our carrier limit.", 27: "Next skillpoint increases our ship limit.", 28: "Next skillpoint increases the capacity of our fleets.", 29: "Next skillpoint reduces the travel time of our fleets.", 30: "Next skillpoint increases the exchange rate of our trade centers." };   // loca DESC_INFOSCREEN_SKILLPOINT_* (id -> key as in the client)
   const PORTRAIT_X = 1702, PORTRAIT_Y = 554;   // centre of the big profile portrait, 1:1 pixels (pixel-matched on Random_CommanderProfile: commander_nivellian_lvl_1 at stage 1468,320, mean error 7)
   const SKILL_ICON = { 13: "skills_icon_construction", 14: "skills_icon_production", 16: "sm_icon_metal", 17: "sm_icon_gas", 18: "sm_icon_crystal", 23: "skills_icon_silo", 24: "skills_icon_crossfire", 25: "sm_icon_planet_management", 26: "sm_icon_shipproduction", 27: "sm_icon_ship_management", 28: "sm_icon_logistic", 29: "sm_icon_navigation", 30: "sm_icon_bargaining" };   // the client's glyph table 0x100ae6860 (index = skill id - 13; CRC32 of the names)
   let cmdTab = 0;
@@ -471,17 +480,15 @@
   // the client's achievement glyph table 0x100ae6c20 (index = achievement id - 56; one per star id): the glyph of each ACH_LIST row (by its first star id)
   const ACH_ICON = ["creditking", "salesman", "scientist", "archeologist", "planetrush", "fleetadmiral", "active", "fanatic", "commander", "upgrade", "headquarter", "extractor", "carrier_mk3", "freighter_mk2", "fighter_mk2", "interceptor_mk2", "bomber_mk2", "raider", "facebook", "void_hunter"];
   function achGlyph(parent, i, cx, cy) { const g = image("ac_icon_" + ACH_ICON[i], 0, 0, { parent }); g.onload = () => { const k = 1; g.style.height = g.naturalHeight * k + "px"; g.style.left = cx - g.naturalWidth * k / 2 + "px"; g.style.top = cy - g.naturalHeight * k / 2 + "px"; }; return g; }
-  const ACH_DESC = {"ARCHAEOLOGIST":["Excavate or acquire 100 artifacts","Excavate or acquire 250 artifacts","Excavate or acquire 1,000 artifacts","Excavate or acquire 5,000 artifacts","Excavate or acquire 10,000 artifacts"],"ARCHITECT":["Upgrade your headquarters to level 4","Upgrade your headquarters to level 8","Upgrade your headquarters to level 12","Upgrade your headquarters to level 16","Upgrade your headquarters to level 20"],"BIG_SPENDER":["Spend 500 credits","Spend 2,500 credits","Spend 12,500 credits","Spend 50,000 credits","Spend 250,000 credits"],"CHIEF_ENGINEER":["Use 10 artifacts","Use 50 artifacts","Use 100 artifacts","Use 250 artifacts","Use 1,000 artifacts"],"ACHIEV_COMMANDER_IN_CHIEF":["","","","",""],"CREDIT_KING":["Earn or acquire 1,000 credits","Earn or acquire 5,000 credits","Earn or acquire 25,000 credits","Earn or acquire 100,000 credits","Earn or acquire 500,000 credits"],"ACHIEV_DESTROYER_OF_WORLDS":["","","","",""],"EXTRACTOR":["Upgrade one or more extractors to level 4","Upgrade one or more extractors to level 8","Upgrade one or more extractors to level 12","Upgrade one or more extractors to level 16","Upgrade one or more extractors to level 20"],"FANATIC":["Log in 3 days in a row","Log in 14 days in a row","Log in 30 days in a row","Log in 90 days in a row","Log in 180 days in a row"],"FAST_CLIMBER":["Reach commander level 25","Reach commander level 50","Reach commander level 100","Reach commander level 200","Reach commander level 300"],"FLEET_ADMIRAL":["Command 3 carriers","Command 5 carriers","Command 10 carriers","Command 15 carriers","Command 30 carriers"],"ACHIEV_KING_OF_TRADERS":["","","","",""],"RAIDER":["Raid 5,000 resources","Raid 25,000 resources","Raid 100,000 resources","Raid 500,000 resources","Raid 2,000,000 resources"],"ACHIEV_RED_BARON":["","","","",""],"REPEATER":["Log in 3 days after registration","Log in 14 days after registration","Log in 30 days after registration","Log in 90 days after registration","Log in 180 days after registration"],"RULER_OF_WORLDS":["Own 3 planets","Own 5 planets","Own 10 planets","Own 15 planets","Own 30 planets"],"SCIENTIST":["Find or acquire 20 blueprints","Find or acquire 50 blueprints","Find or acquire 100 blueprints","Find or acquire 500 blueprints","Find or acquire 1,000 blueprints"],"ACHIEV_SOCIALIZER":["","","","",""],"ACHIEV_SPACE_ACE":["","","","",""],"VOID_CRYSTALS":["Loot 50 void crystals","Loot 250 void crystals","Loot 1,000 void crystals","Loot 5,000 void crystals","Loot 20,000 void crystals"]};   // loca DESC_ACHIEV_<key>_1..5 (one text for the single achievements): the requirement of each star
+  const achDesc = (key) => (window.GoFAHelp ? window.GoFAHelp.achievement(key) : []);   // one text per star (DESC_ACHIEV_*)
+  const achStages = (key) => { const n = achDesc(key).length; return n > 1 ? n : 0; };   // stars to draw when the server has no row
   // ITEMS tab (frames Random_CommanderItems_40 / 41 / 42): the game's texts (loca HEADER_ / DESC_INVENTORY_ITEM_*) for the 18 item types the server has; the order is the frames' for the first
   // seven (XP boost, red, blue, yellow, freighter blueprint, ... ship extender, group extender) and a guess for the rest
-  const ITEMS = { 13: ["DOUBLE XP BOOST", "Doubles the amount of XP gained through your actions.", "SHOP"], 10: ["ARTIFACT - RED", "Red artifacts enable us to build a carrier (red) with increased attack rating and accuracy of bombers and fighters.", "GET MORE"],
-    12: ["ARTIFACT - BLUE", "Blue artifacts enable us to build a carrier (blue) with increased defense rating and hitpoints for interceptors and fighters.", "GET MORE"], 11: ["ARTIFACT - YELLOW", "Yellow artifacts enable us to build a carrier (yellow) with increased speed and reduced travel time.", "GET MORE"],
-    6: ["BLUEPRINT - FREIGHTER MK II", "Activates the production of freighters MK II in a planet's shipyard.", "SHOP"], 7: ["BLUEPRINT - FIGHTER MK II", "Activates the production of fighters MK II in a planet's shipyard.", "SHOP"],
-    8: ["BLUEPRINT - INTERCEPTOR MK II", "Activates the production of interceptors MK II in a planet's shipyard.", "SHOP"], 9: ["BLUEPRINT - BOMBER MK II", "Activates the production of bombers MK II in a planet's shipyard.", "SHOP"],
-    4: ["BLUEPRINT - CARRIER MK II", "Activates the production of carriers MK II in a planet's shipyard.", "SHOP"], 5: ["BLUEPRINT - CARRIER MK III", "Activates the production of carriers MK III in a planet's shipyard.", "SHOP"],
-    14: ["CREDIT BOOSTER L", "Increases the daily credit bonus by +100% for the duration of one month.", "SHOP"], 15: ["CREDIT BOOSTER XL", "Increases the daily credit bonus by +150% for the duration of three months.", "SHOP"], 16: ["CREDIT BOOSTER XXL", "Increases the daily credit bonus by +200% for the duration of six months.", "SHOP"],
-    17: ["VOID CRYSTALS", "Enables the production of Void carriers in a planet's shipyard.", "GET MORE"], 1: ["LIMIT EXTENDER - PLANETS", "Increases our current outer planet limit by 1.", "SHOP"], 2: ["LIMIT EXTENDER  - CARRIERS", "Increases our current carrier limit by 1.", "SHOP"],
-    3: ["LIMIT EXTENDER - SHIPS", "Increases our current ship limit by 150.", "SHOP"], 18: ["LIMIT EXTENDER - GROUPS", "Increases the number of carrier groups we can create.", "SHOP"] };
+  const ITEMS = { 13: ["DOUBLE XP BOOST", "SHOP"], 10: ["ARTIFACT - RED", "GET MORE"], 12: ["ARTIFACT - BLUE", "GET MORE"], 11: ["ARTIFACT - YELLOW", "GET MORE"], 6: ["BLUEPRINT - FREIGHTER MK II", "SHOP"], 7: ["BLUEPRINT - FIGHTER MK II", "SHOP"],
+    8: ["BLUEPRINT - INTERCEPTOR MK II", "SHOP"], 9: ["BLUEPRINT - BOMBER MK II", "SHOP"], 4: ["BLUEPRINT - CARRIER MK II", "SHOP"], 5: ["BLUEPRINT - CARRIER MK III", "SHOP"], 14: ["CREDIT BOOSTER L", "SHOP"], 15: ["CREDIT BOOSTER XL", "SHOP"],
+    16: ["CREDIT BOOSTER XXL", "SHOP"], 17: ["VOID CRYSTALS", "GET MORE"], 1: ["LIMIT EXTENDER - PLANETS", "SHOP"], 2: ["LIMIT EXTENDER  - CARRIERS", "SHOP"], 3: ["LIMIT EXTENDER - SHIPS", "SHOP"], 18: ["LIMIT EXTENDER - GROUPS", "SHOP"] };
+  const ITEM_AMOUNT = { 1: 1, 2: 1, 3: 150 };   // the number in the three limit-extender texts
+  const itemDesc = (id) => { const e = window.GoFAHelp && window.GoFAHelp.entry("item", id, { AMOUNT: ITEM_AMOUNT[id] }); return e ? e.paras.join("\n") : ""; };
   const CARD_X = 1359, CARD_DY = 107;   // card picture position inside the frame (pixel-matched on Random_CommanderItems_40: cards at stage 1412,414 / 1412,854)
   const ITEM_ORDER = [13, 10, 12, 11, 6, 7, 8, 9, 4, 5, 14, 15, 16, 17, 1, 2, 3, 18], ITEM_ICON = { 13: "headline_icon_commander", 10: "icon_artifact", 11: "icon_artifact", 12: "icon_artifact" };
   function openCommander(tab) {
@@ -509,7 +516,7 @@
       const al = L && L.alliance;   // from the commander quote; rank 1 Leader .. 5 Member (captions SERVER_ALLIANCE_*)
       row(770, "ALLIANCE:", al ? al.name : "-"); row(846, "POSITION:", al ? ["Leader", "Senior Officer", "Officer", "Senior Member", "Member"][al.rank - 1] || "Member" : "-");
       pressButton("button_small_edit", 885, 465, 128, 128, () => dialog("NAME", "Changing the commander name has not been rebuilt in the original look yet."), "Change name", ct);
-      pressButton("button_small_info", 885, 618, 128, 128, () => dialog(SPECIES_NAME[S.race] || "SPECIES", "The species information has not been rebuilt in the original look yet."), "Species", ct);
+      pressButton("button_small_info", 885, 618, 128, 128, () => helpDialog("species", S.race), "Species", ct);
       pressButton("button_small_alliances", 885, 770, 128, 128, () => dialog("ALLIANCE", "The alliance screens have not been rebuilt in the original look yet."), "Alliance", ct);
       // portrait: the big 500 x 500 picture commander_<species>_lvl_<rank> from the .aua file (client FUN_1001bf7b4; the male set, like the menu portraits used here) and the XP bar
       const pi = image(bigPortrait(Math.min(6, (L ? L.rank : 1))), 0, 0, { parent: ct }); pi.onload = () => { pi.style.left = PORTRAIT_X - pi.naturalWidth / 2 + "px"; pi.style.top = PORTRAIT_Y - pi.naturalHeight / 2 + "px"; };
@@ -543,13 +550,13 @@
       SKILL_ROWS.forEach(([id, name], i) => {
         const cy = 34 + i * 180, cur = S.skills.get(id) || 0, max = 10, I = sc.inner;
         const bar = image("list_bg_bar2", 70, 0, { parent: I }); bar.style.width = "726px"; bar.onload = () => { bar.style.top = cy - bar.naturalHeight / 2 + "px"; };
-        pressButton("button_small_info", 58, cy, 128, 128, () => dialog(name, SKILL_INFO[id] || "The description of this skill is not known."), "Information", I);
+        pressButton("button_small_info", 58, cy, 128, 128, () => helpDialog("skill", id, name), "Information", I);
         text(name + ":", 128, cy - 28, 44, SKY, T, I);
         { const gi = image(SKILL_ICON[id], 0, 0, { parent: I }); gi.onload = () => { gi.style.left = 837 - gi.naturalWidth / 2 + "px"; gi.style.top = cy - gi.naturalHeight / 2 + "px"; }; }   // the glyph with its own ring, 1:1 (pixel-matched on Random_CommanderSkills: centre x 890 on the stage)
         gbar(I, 894, cy + 6, 784, cur / max); text(cur + "/" + max, 894, cy - 43, 44, "#fff", { ...T, width: "784px", textAlign: "center" }, I);
         const cost = text("1", 1706, cy - 18, 44, "#38e038", T, I), plus = pressButton("button_plus", 1841, cy, 156, 156, () => {}, "Learn level " + (cur + 1), I);
         fetch("/debug/quote?planet=" + S.order[0] + "&skill=" + id + "&level=" + (cur + 1) + "&player=" + a.me16()).then((r) => (r.ok ? r.json() : null)).then((q) => {
-          if (!q) return; cost.textContent = String(q.cost); const why = cur + 1 > q.max_level ? "Maximum skill level reached." : (S.skillPoints || 0) < q.cost ? "Not enough skill points available." : "";
+          if (!q) return; cost.textContent = String(q.cost); const why = cur + 1 > q.max_level ? gameText("INFO_MAX_SKILL_LEVEL_REACHED", null, "Top level reached.") : (S.skillPoints || 0) < q.cost ? gameText("ERROR_INSUFFICIENT_SKILLPOINTS", null, "Too few skill points.") : "";
           if (why) { plus.style.opacity = ".45"; plus.style.cursor = "default"; plus.onpointerenter = plus.onpointerleave = null; plus.title = why; plus.onclick = () => dialog(name, why); }
           else plus.onclick = async () => { try { await a.call([[212, a.W.concat([a.W.v(1, id), a.W.v(2, cur + 1)])]]); await a.refreshAccount(); } catch (e) { dialog(name, "The server refused: " + (e.message || e)); return; } if (cmd && cmd.p === p) setTimeout(() => cmd && cmd.p === p && draw(1), 600); };
         });
@@ -561,7 +568,7 @@
       if (!S.inventory) { a.call([[272, new Uint8Array(0)]]).then(() => cmd && cmd.p === p && cmdTab === 2 && draw(2)).catch(() => {}); }
       const sw = p.w - 37 - 63, sc = scroller(ct, 37, 291, sw, 1162, p.w - 53), I = sc.inner;
       ITEM_ORDER.forEach((id, i) => {
-        const [name, desc, act] = ITEMS[id], T0 = i * 440, n = S.inventory ? (S.inventory.get(id) || 0) : 0, boost = id >= 13 && id <= 16, ln = T0 + 130;
+        const [name, act] = ITEMS[id], desc = itemDesc(id), T0 = i * 440, n = S.inventory ? (S.inventory.get(id) || 0) : 0, boost = id >= 13 && id <= 16, ln = T0 + 130;
         image("list_bar_head2", 0, ln - 48, { parent: I }).style.width = "876px"; text(name, 17, ln - 88, 44, "#fff", T, I); hline(I, 0, ln, 876); image("line-blue_corner_subhead", 876, ln - 100, { parent: I });
         text(desc, 17, T0 + 158, 44, SKY, { ...T, whiteSpace: "normal", width: "1150px", lineHeight: "45px" }, I);
         if (boost && !n) text("NOT PURCHASED", 17, T0 + 300, 44, "#f0586a", T, I); else { text("Amount", 17, T0 + 309, 44, SKY, T, I); text(String(n), 175, T0 + 309, 44, "#fff", T, I); }
@@ -582,7 +589,7 @@
       pressButton("button_gamecenter", 1821, 107, 156, 156, () => dialog("GAME CENTER", "Game Center is not available in the browser version."), "View in Game Center", I);   // the game's Game Center button (pixel-matched on frame 49, 1:1)
       for (let i = 0; i < ACH_LIST.length; i++) {
         const col = i % 2, row = Math.floor(i / 2), X = col * 978, ln = 228 + row * 236, cy = ln + 56, [name, srow, dkey] = ACH_LIST[i], stars = srow >= 0 ? (rows[srow] || []) : [];
-        const n = stars.length || ACH_DESC[dkey].filter(Boolean).length, got = stars.filter((x) => x.done).length, nxt = stars.find((x) => !x.done), k = stars.indexOf(nxt), prev = k > 0 ? stars[k - 1].target : 0;
+        const n = stars.length || achStages(dkey), got = stars.filter((x) => x.done).length, nxt = stars.find((x) => !x.done), k = stars.indexOf(nxt), prev = k > 0 ? stars[k - 1].target : 0;
         const frac = !stars.length ? 0 : nxt ? Math.max(0, Math.min(1, (nxt.current - prev) / Math.max(1, nxt.target - prev))) : 1;   // the bar = progress to the next star (all stars: full, green)
         image("line-blue_corner_list", X, ln - 100, { parent: I }); hline(I, X + 32, ln, 903);
         el("div", { position: "absolute", left: X + 28 + "px", top: cy + 23 - 41 + "px", width: "82px", height: "82px", borderRadius: "41px", border: "3px solid #fff", boxSizing: "border-box", background: "#022338" }, I);
@@ -595,9 +602,9 @@
       sc.setHeight(228 + Math.ceil(ACH_LIST.length / 2) * 236 + 20);
     }
     // detail dialog (frame Random_AchievementDetail.PNG, Random.MP4 at 54 s): the star the player works on (the first not yet collected), its requirement text, the stars, progress "n / target" with its bar,
-    // the reward list on the right and GET REWARD (request 282) when the target is reached; "Other players with this achievement: n %" is left out (the server has no such figure)
+    // the reward list on the right and GET REWARD (request 282) when the target is reached; the share of other players who have it (CAPTION_PERCENTAGE_ACHIEVED) is left out (the server has no such figure)
     function achDetail(i) {
-      const [name, srow, dkey] = ACH_LIST[i], stars = srow >= 0 && cmd.ach ? (cmd.ach[srow] || []) : [], n = stars.length || ACH_DESC[dkey].filter(Boolean).length;
+      const [name, srow, dkey] = ACH_LIST[i], stars = srow >= 0 && cmd.ach ? (cmd.ach[srow] || []) : [], n = stars.length || achStages(dkey);
       let cur = stars.findIndex((x) => !x.claimed); if (cur < 0) cur = Math.max(0, n - 1);
       const st = stars[cur] || { current: 0, target: 0, done: false, claimed: false, reward: {}, id: 0 }, got = stars.filter((x) => x.done).length;
       const d = panel({ x: 94, y: 272, w: 1857, h: 990, title: name, headY: 145, closeDx: 102, titleX: 232, dim: true, ref: "Random_AchievementDetail.PNG" }), R = d.root, T = { textShadow: "none", lineHeight: "56px" };
@@ -606,7 +613,7 @@
       const sub = (x, line, w, label) => { image("list_bar_head2", x, line - 48, { parent: R }).style.width = w + "px"; text(label, x + 15, line - 73, 44, "#fff", T, R); hline(R, x, line, w); image("line-blue_corner_subhead", x + w, line - 100, { parent: R }); };
       sub(27, 268, 657, "REQUIREMENTS"); sub(964, 268, 657, "REWARD");
       el("div", { position: "absolute", left: "929px", top: "178px", width: "2px", height: "605px", background: "rgba(160,220,240,.45)" }, R);
-      text((ACH_DESC[dkey][cur] || ACH_DESC[dkey][0] || ""), 36, 308, 44, "#fff", T, R);
+      text((achDesc(dkey)[cur] || achDesc(dkey)[0] || ""), 36, 308, 44, "#fff", T, R);
       for (let q = 0; q < n; q++) text("★", 28 + q * 48, 381, 52, q < got ? "#f2c818" : "rgba(120,150,175,.45)", { ...T, textShadow: "none" }, R);
       if (st.target) { text(fmt(Math.min(st.current, st.target)) + " / " + fmt(st.target), 32, 444, 44, "#fff", { ...T, width: "857px", textAlign: "center" }, R); gbar(R, 32, 508, 857, Math.max(0, Math.min(1, st.current / st.target)), "progress-bar1"); }
       const rw = st.reward || {}, list = [];
@@ -679,7 +686,7 @@
      [1248, 140, "button_support", "SUPPORT", 256, 1906, "button_facebook_connect", "CONNECT TO", 1813, 215, 1650],
      [1418, 258, "button_credits", "CREDITS", 356, 1789, "button_replay", "REPLAY INTRO", 1682, 330, 1370]].forEach(([cy, lx, lb, ll, llx, rx, rb, rl, rlx, bx, bw]) => {
       const bar = image("list_bg_bar2", bx, 0, { parent: root }); bar.style.width = bw + "px"; bar.style.opacity = ".5"; bar.onload = () => { bar.style.top = cy - bar.naturalHeight / 2 + "px"; };
-      pressButton(lb, lx, cy, 156, 156, note(ll, ll), ll, root); text(ll, llx, cy - 28, 44, "#e8f4fa", T, root);
+      pressButton(lb, lx, cy, 156, 156, ll === "SUPPORT" ? () => openHelp() : note(ll, ll), ll === "SUPPORT" ? "Help" : ll, root); text(ll, llx, cy - 28, 44, "#e8f4fa", T, root);
       pressButton(rb, rx, cy, 156, 156, note(rl, rl), rl, root); text(rl, 0, cy - 28, 44, "#e8f4fa", { ...T, left: "auto", right: (W - rlx) + "px" }, root);
     });
     [[1073, "YOUR ACCOUNTS"], [1243, "OPTIONS"]].forEach(([cy, lab]) => {   // the white pills (button_basic_*: 100 x 156 corners, 4 px mid; the mainmenu_button_* pills are the dark blue ones)
@@ -689,11 +696,52 @@
     });
     setRef();
   }
+  /* ---- HELP (the SUPPORT button of the game settings and the page's MENU): every help text of help.js by topic. No recording shows what SUPPORT opened, so
+     this is laid out like the MISSION LIST (Random_MissionListAll.PNG): one row per topic with the forward button, the topic's page pushed in from the right. ---- */
+  let helpUi = null;
+  function openHelp() {
+    if (helpUi) return;
+    const T = { textShadow: "none", lineHeight: "56px" };
+    const p = panel({ rank: true, x: 26, y: 174, w: 1996, h: 1342, icon: "headline_icon_info", title: "HELP", headY: 141, closeDx: 104, titleX: 232, ref: "Random_MissionListAll.PNG", onClose: () => (helpUi = null) });
+    helpUi = { p, topic: null, top: 0 }; const me = helpUi, ct = el("div", { position: "absolute", left: 0, top: 0, width: p.w + "px", height: p.h + "px" }, p.root);
+    const draw = () => {
+      ct.textContent = ""; const H = window.GoFAHelp;
+      if (!H || !H.ready) {
+        text(H && !H.failed ? "Loading the game's help texts …" : "The game's help texts are not available.", 44, 200, 44, "#fff", T, ct);
+        return;
+      }
+      const topics = H.topics(), cur = topics.find((t) => t.id === me.topic);
+      p.title.textContent = cur ? cur.title.split(":")[0].toUpperCase() : "HELP";
+      const sc = scroller(ct, 25, 169, 1944, cur ? 975 : 1132, p.w - 41), I = sc.inner;
+      if (!cur) {
+        topics.forEach((t, i) => {
+          const cy = 78 + i * 164, bar = image("list_bg_bar2", 0, 0, { parent: I }); bar.style.width = "1500px"; bar.onload = () => { bar.style.top = cy - bar.naturalHeight / 2 + "px"; };
+          text(t.title.split(":")[0], 19, cy - 28, 44, "#fff", T, I);
+          pressButton("button_next", 1811, cy - 6, 156, 156, () => { me.top = sc.view.scrollTop; pushPage(p, () => { me.topic = t.id; draw(); }); }, t.title, I);
+          image("line-blue_corner_list", 0, cy + 76 - 100, { parent: I }); hline(I, 32, cy + 76, 1890);
+        });
+        sc.setHeight(topics.length * 164 + 20); sc.view.scrollTop = me.top; sc.refresh(); return;
+      }
+      let y = 20;
+      const para = (s) => { y += text(s, 19, y, 43, "#fff", { textShadow: "none", whiteSpace: "pre-wrap", width: "1840px", lineHeight: "49px" }, I).offsetHeight + 14; };
+      cur.intro.forEach(para);
+      cur.entries.forEach((e) => {
+        if (e.name) { image("list_bar_head2", 0, y + 17, { parent: I }).style.width = "886px"; text(e.name, 15, y - 8, 44, SKY, T, I); hline(I, 0, y + 65, 886); image("line-blue_corner_subhead", 886, y - 35, { parent: I }); y += 84; }
+        e.paras.forEach(para); y += 26;
+      });
+      sc.setHeight(y);
+      hline(ct, 25, 1160, 1944);
+      pressButton("button_back", 131, 1240, 156, 156, () => pushPage(p, () => { me.topic = null; draw(); }), "Back", ct); text("ALL TOPICS", 232, 1212, 44, "#fff", T, ct);
+    };
+    if (window.GoFAHelp && !window.GoFAHelp.ready) window.GoFAHelp.load().then(() => { if (helpUi === me) draw(); });   // also tries again after a failed load
+    draw();
+  }
+
   /* ---- TUTORIAL MISSIONS + MISSION LIST (frames Random_MissionList.PNG, Random.MP4 at 60 s: the mission; Random_MissionListAll.PNG at 62 s: the list). The server's tutorial missions (26, read-only
      /debug/quote?tutorial=1: id, done, claimed, reward) with the game's own texts (loca ACHIEVEMENT_<X> name, ACHIEVEMENT_<X>_DESC text, TUTORIAL_<Y> requirement; the id -> key table is in
-     GOFA_FINDINGS.md "Tutorial missions"). The panel shows the first mission that is ready, else the first open one; GET REWARD sends request 282; MISSION LIST lists the uncollected ones, ready first.
+     help.js). The panel shows the first mission that is ready, else the first open one; GET REWARD sends request 282; MISSION LIST lists the uncollected ones, ready first.
      Opened by the second portrait under the commander's. ---- */
-  const TUT_TEXT = {"2":["Economy start","Greetings, Commander. Before we start our endeavors in the Shroud Nebula, we need a solid economic foundation. While our planets produce resources on their own, the extraction rate is too low for sustained production or construction. To boost this planet's resource production rate, we need to build extractors. Let's start with a metal extractor.","- Build 1 metal extractor"],"3":["Headquarters","Upgrading our buildings improves their basic stats. The only limiting factors are upgrade costs and the level of our headquarters. If our headquarters currently sits at level 3, for example, all other buildings on the respective planet have a maximum level cap of 3. As an added bonus, each additional level of our headquarters reduces the travel time of each proprietary fleet that starts its journey from the respective planet. I'd recommend we level up our headquarters now.","- Upgrade headquarters to level 2"],"4":["Economy boost","With our headquarters upgraded, we can now improve our resource extraction rate. Each structure level also grants higher resource storage capacities. Let's upgrade our metal extractor to level 2 to be able to win and store even more metal.","- Upgrade metal extractor to level 2"],"5":["Shipyard","For our actions in the Shroud Nebula, we need a more specialized space fleet. On the one hand, it has to be capable of exchanging huge amounts of resources between our planets and on the other hand, it also has to be strong enough to prevail in skirmishes and battles. We should build a shipyard to start the production of such a fleet.","- Build 1 shipyard"],"6":["Carrier","With the shipyard constructed, we are now able to assemble our own space fleet. With their ability to hold combat units as well as freighters in their hangar bays, carriers are the backbone of every fleet. Let's construct a MK I carrier.","- Start production of 1 carrier"],"8":["Regular ships","As our carriers don't have any military or cargo capabilities of their own, we need to produce military ships and freighters to enable them to transport resources and carry out attacks.","- Build regular ships"],"10":["Colonize","To increase our reach and economic growth, we need to colonize more planets. But this is only possible by constantly gaining new XP. The higher the commander level, the more planets, carriers and ships we can command.","- Colonize a planet"],"11":["Transfer resources","To make sure that the economy of our planets thrives after their colonization, we should always carry enough resources with us to get things into motion right away. We can do this by advising carriers with freighters to deliver unspent resources to the planets that need them most.","- Transfer resources to a carrier"],"12":["Deliver","Once our other planets are generating enough resources, we should deliver them to our shipyards to produce bigger fleets and additional ships. Let's give it a try and transfer resources from one planet to another. |  | If you choose \"Deliver Cargo\", our carrier returns to where it came from after the delivery of the resources. If we choose \"Relocate Fleet\", our carrier will stay at its destination and await further orders.","- Deliver resources to another planets"],"14":["Battle","Not every planet in the Shroud Nebula will be available for colonization. Sometimes, a little demonstration of power is needed. Let's load enough military units onto our carriers and launch an attack. There is a planet held by another commander in our system, which does not pose a serious threat according to our scans. 30 fighters should be sufficient to gain a victory. |  | Whenever an attacking fleet arrives at a planet, it will wait a certain amount of time to gather with other incoming fleets. All fleets arriving during the gathering time will attack together. |  | To teach the outlaws in this system a lesson, we'd better produce 25 fighters or more.","- Start a battle"],"16":["Scanning Array","We need to know our enemies, and sometimes even our allies. To achieve this, we have to build a scanning array and produce spy drones.","- Build 1 scanning array"],"17":["Spy Drones","With the scanning array in place, we can now produce spy drones. These automated drones can spy on other planets or fleets, reporting back their structures, fleet sizes and resource situations.","- Build spy drones"],"18":["Espionage","We are ready to spy! Let's select a neutral or enemy planet and engage in espionage. With several spy drones working in conjunction, we can increase our chance of success.","- Spy on an enemy planet"],"19":["Barracks","To conquer enemy planets and keep the enemy from conquering ours, we need to train troops for ground combat. Troops are trained in barracks. Let's go ahead and construct them.","- Build 1 barracks"],"20":["Troops","With the barracks in place, we can start training our troops - Keep in mind that we are not ordering the training of each unit individually. Instead, we will be training whole regiments at once. To defeat the outlaws in this system, we'd need at least 20 troops.","- Build troops"],"21":["Transfer troops","Let's transfer a sufficient number of troops to one of our carriers. This undertaking will require freighters as well. To give the outlaws in this system hell, we'd need at least 20 troops.","- Transfer troops onto a carrier"],"23":["Scan for mission","We can gain experience and low amounts of resources by taking on smaller side missions. They are available in every orbit and can be obtained by carrying out quick scans in the scanning array. If we're extremely lucky, we might even find an artifact or a blueprint. Send out the drones!","- Scan for a mission"],"24":["Finish mission","Now that we have successfully scanned for a mission, we should command a carrier to carry it out. If the mission entails the gathering of resources, we'd better put some freighters on that carrier as well. We should also add some military units, just to be on the safe side. |  | As rewards we can expect resources, artifacts, blueprints or credits.","- Complete a mission"],"26":["Laboratory","Techs and blueprints can improve our planetary capabilities, but we need a laboratory first. Let's construct one, preferably on a planet with resource extractors or shipyards.","- Build a laboratory"],"28":["Research tech","With the laboratory in place, we can research techs to improve our planets' economy or enable blueprints to construct better ships in the shipyard. We have to keep in mind, however, that each laboratory can only handle a limited number of techs. Let's start a science project and research a new technology.","- Research a new tech"],"29":["Trade Center","We can increase the storage capacity of our planets by constructing trade centers. As an added bonus, we can use them to exchange one type of resource for another.","- Build a trade center"],"30":["Exchange resources","Depending on a planet's abundances, we can easily end up with too much stock of one resource and not enough of another. In such cases, we can use the trade center to exchange resources. By upgrading it, we can also improve its exchange rate.","- Exchange resources in the trade center"],"37":["Skills","Each level increase gains skill points that can be used to improve the individual talents of the commander. Allocating skill points will bring forth various effects, ranging from improving our military units' accuracy in combat to planetary storage bonuses and production time improvements. Let's use a skillpoint now.","- Increase commander skills"],"42":["Jumpgate","While we are safe within the borders of our own home system, we need to go ahead and reach out to the Shroud Nebula. The jumpgate has been configured and is awaiting activation.","- Open the jumpgate"],"49":["Level up","It is always recommended to level up as a commander. A higher level will not only increase our planet, carrier and ship limits but it will also grant us additional benefits in combat.","- Reach level 20"],"51":["Jump","Now that the jumpgate is open, we can send ships through and colonize additional planets. Each time the jumpgate is used, it needs to cool down a bit before it can be used again. The more we send through, the longer the cooldown will last.","- Send a carrier through the jumpgate"]};
+  const tutText = (id) => (window.GoFAHelp && window.GoFAHelp.tutorial(id)) || ["Mission " + id, "", ""];   // [name, text, requirement]
   let tut = null;
   function openTutorial(mode) {
     if (tut) return;
@@ -708,12 +756,12 @@
       ct.textContent = ""; const list = uncollected(), cur = list.find((x) => x.id === tut.id) || list[0], listMode = tut.mode === "list";
       p.title.textContent = listMode ? "MISSION LIST" : "TUTORIAL MISSIONS"; p.ref = listMode ? "Random_MissionListAll.PNG" : "Random_MissionList.PNG"; setRef();
       if (!tut.data) return;
-      if (listMode) {   // rows 164 px apart: name on the striped bar, "Ready to collect a reward!" (orange) or "Open", the forward button
+      if (listMode) {   // rows 164 px apart: name on the striped bar, the ready line (orange) or "Open", the forward button
         const sw = 1944, sc = scroller(ct, 25, 169, sw, 1132, p.w - 41), I = sc.inner;
         list.forEach((m, i) => {
-          const cy = 78 + i * 164, tx = TUT_TEXT[m.id] || ["Mission " + m.id, "", ""], bar = image(m.done ? "list_bg_bar1" : "list_bg_bar2", 0, 0, { parent: I }); bar.style.width = "958px"; bar.onload = () => { bar.style.top = cy - bar.naturalHeight / 2 + "px"; };
+          const cy = 78 + i * 164, tx = tutText(m.id), bar = image(m.done ? "list_bg_bar1" : "list_bg_bar2", 0, 0, { parent: I }); bar.style.width = "958px"; bar.onload = () => { bar.style.top = cy - bar.naturalHeight / 2 + "px"; };
           text(tx[0], 19, cy - 28, 44, "#fff", T, I); el("div", { position: "absolute", left: "958px", top: cy - 44 + "px", width: "2px", height: "88px", background: "rgba(200,230,245,.5)" }, I);
-          if (m.done) text("Ready to collect a reward!", 958, cy - 28, 44, "#f2a516", { ...T, width: "906px", textAlign: "center" }, I); else text("Open", 958, cy - 28, 44, "#fff", { ...T, width: "906px", textAlign: "center" }, I);
+          if (m.done) text(gameText("CAPTION_TUTORIAL_REWARD_READY", null, "Reward ready!"), 958, cy - 28, 44, "#f2a516", { ...T, width: "906px", textAlign: "center" }, I); else text("Open", 958, cy - 28, 44, "#fff", { ...T, width: "906px", textAlign: "center" }, I);
           pressButton("button_next", 1811, cy - 6, 156, 156, () => pushPage(p, () => { tut.id = m.id; tut.mode = "detail"; draw(); }), tx[0], I);
           image("line-blue_corner_list", 0, cy + 76 - 100, { parent: I }); hline(I, 32, cy + 76, 1890);
           if (m === cur) { const mk = image("list_highlight_marker", 0, 0, { parent: I }); mk.onload = () => { mk.style.left = "2px"; mk.style.top = cy - mk.naturalHeight / 2 + "px"; }; }
@@ -721,9 +769,9 @@
         sc.setHeight(list.length * 164 + 20); return;
       }
       if (!cur) { text("All tutorial missions are done.", 44, 313, 44, "#fff", T, ct); return; }
-      const tx = TUT_TEXT[cur.id] || ["Mission " + cur.id, "", ""], rw = cur.reward || {};
+      const tx = tutText(cur.id), rw = cur.reward || {};
       sub(25, 266, 886, tx[0]);
-      const dt = text(tx[1].replace(/\s*\|\s*/g, "\n"), 44, 312, 44, "#fff", { ...T, whiteSpace: "pre-line", width: "1330px", lineHeight: "44px" }, ct), reqY = Math.max(597, 312 + dt.offsetHeight + 62);   // long texts push the rest down (the frame's 5-line text: 597)
+      const dt = text(tx[1], 44, 312, 44, "#fff", { ...T, whiteSpace: "pre-line", width: "1330px", lineHeight: "44px" }, ct), reqY = Math.max(597, 312 + dt.offsetHeight + 62);   // long texts push the rest down (the frame's 5-line text: 597)
       const rb = image("list_bg_bar2", 25, 0, { parent: ct }); rb.style.width = "850px"; rb.onload = () => { rb.style.top = reqY - rb.naturalHeight / 2 + "px"; };
       text("REQUIREMENTS:", 59, reqY - 28, 44, SKY, T, ct); text(tx[2], 404, reqY - 28, 44, "#2fd02f", T, ct);
       sub(25, reqY + 169, 886, "REWARD:");
@@ -755,6 +803,7 @@
       }
     };
     reload();
+    if (window.GoFAHelp && !window.GoFAHelp.ready) window.GoFAHelp.load().then(() => { if (tut && tut.p === p) draw(); });
   }
   /* ---- "LEVEL n REACHED!" banner (frame Random_TutorialMission.PNG, 66 s; motion from Random.MP4 64.0-68.3 s at 30 fps): a box with the text and the rank chevron
      (level-up_icon) across the screen centre, the laurel burst (aua_95aa9311, 1179 px at its own size, centred ~(1024, 754)) behind it. Only the box frame moves:
@@ -795,7 +844,7 @@
   /* ---- LEADERBOARDS (frame Lb_rec_171.PNG, Leaderboards.MP4 at 171 s; the alliance boards at 195 s). Header, the three column heads, the player's own row (collapse ring), the list (172 px rows: rank, name,
      points, forward ring), the footer with the two arrows, the board name and the page dots, and the info button. Data: read-only /debug/quote?leaderboard=1&type=N (1 players, 2 alliance size, 4 alliance
      level, 3 alliance warfare: the server's boards, ranking() / alliance_ranking()). The arrows cycle the boards; the game's 18 dots are 4 here. The texts are the game's (loca). ---- */
-  const LB_INFO = {"1":"\"Commander Progress\" is calculated on the basis of the age of an account in relation to the amount of XP gained in that time.\n\nThe higher a commander's rank, the more efficiently he or she has played so far.","2":"\"Alliance Size\" is calculated on the basis of the collective amount of planets held by the members of the respective alliances.\n\nPlanets located in the home systems of the players are ignored in this calculation.","3":"\"Alliance Warfare\" is calculated on the basis of the collective amount of XP gained through battles by the members of the respective alliances.\n\nThe more agressive an alliance plays, the higher their rank will be here.","4":"\"Alliance Level\" is calculated on the basis of the ratio between the cumulative amount of XP of an alliance and the actual amount of members of that alliance.\n\nThe exact formula is a well-kept secret, though."};
+  const LB_INFO = { 1: "COMMANDER_PROGRESS", 2: "ALLIANCE_SIZE", 3: "ALLIANCE_WARFARE", 4: "ALLIANCE_LEVEL" };   // DESC_INFOSCREEN_LEADERBOARDS_*
   const LB_BOARDS = [[1, "POINTS", "PLAYER", "POINTS"], [2, "ALLIANCE SIZE", "ALLIANCE", "PLANETS"], [4, "ALLIANCE LEVEL", "ALLIANCE", "LEVEL"], [3, "ALLIANCE WARFARE", "ALLIANCE", "POINTS"]];   // [type, footer, column 2, column 3]
   let lb = null;
   function openLeaderboards(idx) {
@@ -812,7 +861,7 @@
         text(String(rank), 0, cy - 28, 44, "#fff", { ...T, left: "auto", right: (p.w - 255 - dx) + "px" }, parent); text(name, 399 - dx, cy - 28, 44, "#fff", { ...T, maxWidth: "700px", overflow: "hidden" }, parent); text(fmt(score), 1290 - dx, cy - 28, 44, "#fff", T, parent);
         [286, 1146].forEach((x) => el("div", { position: "absolute", left: x - dx + "px", top: cy - 36 + "px", width: "2px", height: "72px", background: "rgba(200,230,245,.5)" }, parent)); };
       const ob = image("list_bg_bar2", 35, 0, { parent: ct }); ob.style.width = "830px"; ob.style.opacity = ".6"; ob.onload = () => { ob.style.top = 325 - ob.naturalHeight / 2 + "px"; };
-      if (own) rowTexts(own.rank, own.name, own.score, 325, ct, 0); else if (data) text("You have not yet been ranked.", 399, 297, 44, "#fff", T, ct);
+      if (own) rowTexts(own.rank, own.name, own.score, 325, ct, 0); else if (data) text(gameText("INFO_LEADERBOARD_NOT_RANKED", null, "Not ranked yet."), 399, 297, 44, "#fff", T, ct);
       pressButton("button_arrow-down", 1902, 325, 128, 128, () => dialog(foot, "The player's own place stays at the top of the list."), "Your place", ct);
       hline(ct, 35, 385, 1890); image("line-blue_corner_list", 35, 316, { parent: ct }); hline(ct, 67, 416, 1858);
       const rows = data ? data.rows : [], sc = scroller(ct, 37, 417, 1916, 859, 1955), I = sc.inner;
@@ -830,7 +879,7 @@
       el("div", { position: "absolute", left: "596px", top: "1342px", width: "70px", height: "56px", borderRadius: "28px", border: "3px solid #35b6e6", background: "#02202f" }, ct); const ic = image("headline_icon_commander", 0, 0, { parent: ct }); ic.onload = () => { ic.style.width = "46px"; ic.style.left = "608px"; ic.style.top = "1347px"; };
       pressButton("button_back", 487, 1370, 156, 156, () => { lb.i = (lb.i + LB_BOARDS.length - 1) % LB_BOARDS.length; show(); }, "Previous board", ct);
       pressButton("button_next", 1525, 1370, 156, 156, () => { lb.i = (lb.i + 1) % LB_BOARDS.length; show(); }, "Next board", ct);
-      pressButton("button_small_info", 1902, 1370, 128, 128, () => dialog(foot, LB_INFO[type]), "Information", ct);
+      pressButton("button_small_info", 1902, 1370, 128, 128, () => dialog(foot, gameText("DESC_INFOSCREEN_LEADERBOARDS_" + LB_INFO[type], null, "The game's text for this is not available.")), "Information", ct);
       LB_BOARDS.forEach((b, k) => el("div", { position: "absolute", left: 1011 - LB_BOARDS.length * 16 + k * 32 + "px", top: "1426px", width: "14px", height: "14px", borderRadius: "7px", background: k === lb.i ? "#fff" : "#4d7a96" }, ct));
     };
     const show = () => { const t = LB_BOARDS[lb.i][0]; draw(); if (!lb.cache[t]) load(t); };
@@ -994,7 +1043,7 @@
         text(x.name, 140, cy - 28, 44, "#fff", { ...T, maxWidth: "700px", overflow: "hidden" }, I); text(RANK_NAME[x.rank] || "RANK " + x.rank, 900, cy - 28, 40, SKY, T, I);
         const me = String(x.id) === String(myId) || x.name === S.alias;
         if (lead && !me) {
-          const rk = (r, why) => confirmBox("CHANGE RANK", r === 1 ? "Promoting " + x.name + " to leader will result in demoting yourself to senior officer. Are you sure?" : "Change the rank of " + x.name + " to " + RANK_NAME[r] + "?", () => act("CHANGE RANK", 218, W.concat([W.v(1, x.id), W.v(2, r)])));
+          const rk = (r, why) => confirmBox("CHANGE RANK", r === 1 ? gameText("INFO_CHANGE_LEADER", { USER: x.name }, "Make " + x.name + " the leader? You become a senior officer.") : "Change the rank of " + x.name + " to " + RANK_NAME[r] + "?", () => act("CHANGE RANK", 218, W.concat([W.v(1, x.id), W.v(2, r)])));
           if (x.rank > 1) pressButton("button_arrow-up", 1330, cy - 7, 156, 156, () => rk(x.rank - 1), "Promote to " + RANK_NAME[x.rank - 1], I);
           if (x.rank < 5) pressButton("button_arrow-down", 1500, cy - 7, 156, 156, () => rk(x.rank + 1), "Demote to " + RANK_NAME[x.rank + 1], I);
         }
@@ -1047,7 +1096,7 @@
      per one-line message. The chat servers are Photon (UDP): a browser cannot reach them, so this panel only shows messages typed here (and a demo with
      openChat({ demo: true })). ---- */
   const chatLog = { global: [], alliance: [] };
-  const CHAT_DEMO = [["Galipoly", "Greetings to everyone"], ["Pilot", "Anyone near Murana?"], ["Lunar", "Wish someone would buy the code and keep it alive."], ["Galipoly", "Right"], ["Pilot", "Both friends or enemies"], ["Lunar", "Hello"]];
+  const CHAT_DEMO = [["Nova", "Hello everyone"], ["Orbit", "Anyone close by?"], ["Comet", "A made-up demo line, long enough to fill one row."], ["Nova", "Sure"], ["Orbit", "Another demo line"], ["Comet", "Hi"]];
   const clock12 = (t) => { const d = new Date(t * 1000), hh = d.getHours(); return (hh % 12 || 12) + ":" + String(d.getMinutes()).padStart(2, "0") + " " + (hh < 12 ? "am" : "pm"); };
   let chat = null;   // { p, channel, sc, input }
   function chatRender() {
@@ -1110,6 +1159,14 @@
       x += w + g;
     });
   }
+  // <LEVEL> of the upgrade notes: the headquarters caps the other structures at its level, a scanner finds missions up to its level (10 at most)
+  const levelSubs = (type, nxt) => ({ LEVEL: type === 8 ? Math.min(10, nxt) : Math.min(20, nxt) });
+  function infoTab(B, type, nxt) {
+    const H = window.GoFAHelp, e = H && H.entry("struct", type, levelSubs(type, nxt)), sk = scrollKeep(sp, B, 17, 286, 1245, 1070, 1247), me = sp;
+    const t = text(e ? e.paras.join("\n\n") : H && !H.failed ? "…" : "The game's text for this is not available.", 39, 24, 44, "#fff", { textShadow: "none", whiteSpace: "pre-wrap", width: "1170px", lineHeight: "52px" }, sk.I);
+    sk.done(t.offsetHeight + 48);
+    if (!e && H && !H.ready && !H.failed) H.load().then(() => { if (sp === me) { sp.sig = ""; sp.draw(); } });
+  }
   function openStructure(type, slotWant) {
     const a = A(), S = a.S, p0 = S.planets.get(S.selected); if (!p0) return;
     const st = p0.structures.find((s) => s.type === type && (slotWant == null || s.slot === slotWant)) || p0.structures.find((s) => s.type === type); if (!st) return;
@@ -1141,7 +1198,7 @@
         image("list_bg_bar1", 35, 355, { parent: B }); text("NEXT LEVEL:", 51, 347, 38, "#fff", TS, B);
         if (lvl >= 20) text("MAX LEVEL", 340, 345, 38, "#fff", T, B);
         else { image("structure_next_level", 315, 312, { parent: B }); text(String(nxt), 411, 331, 44, "#000", { ...T, width: "0px", whiteSpace: "nowrap", transform: "translateX(-50%)", fontWeight: "bold" }, B); }
-        const infoBtn = pressButton("button_small_info", 560.5, 372.5, 128, 128, () => dialog(name, "Level " + lvl + (bld ? " (upgrading to " + bld.level + ")" : "") + ".\nNo reference exists for this text yet."), "Information", B);
+        const infoBtn = pressButton("button_small_info", 560.5, 372.5, 128, 128, () => helpDialog("struct", cur.type, name, levelSubs(cur.type, nxt)), "Information", B);
         text("UPGRADE", 0, 347, 38, "#fff", { ...TS, left: "auto", right: "218.5px" }, B);
         const can = q && !bld && lvl < 20 && !short.some(Boolean);
         const ub = pressButton("button_upgrade", 1172, 370, 156, 156, async () => { if (!can) return; try { await A().buildOrUpgrade(pl.id, cur.type, cur.slot, nxt); sp.sig = ""; } catch (e) { A().log(e.message, true); } }, can ? "Upgrade to level " + nxt : bld ? "Upgrade in progress" : short.some(Boolean) ? "Not enough resources" : "", B);
@@ -1156,7 +1213,7 @@
         if (bld) { text("Upgrading to level " + bld.level + ": " + durTxt(bld.end - A().nowSrv()), 56, 405, 38, SKY, T, B); speedUp(B, 800, 372, bld); }   // my addition
         // demolish row
         image("list_bg_bar2", 35, 675, { parent: B });
-        text("Regain resources by demolishing this building.", 44, 615, 44, "#12d4f4", { ...T, lineHeight: "48px", whiteSpace: "normal", width: "700px" }, B);
+        text(gameText("INFO_DEMOLISH_REGAIN_RESOURCES", null, "Demolishing returns resources."), 44, 615, 44, "#12d4f4", { ...T, lineHeight: "48px", whiteSpace: "normal", width: "700px" }, B);
         text("DEMOLISH", 0, 671, 38, "#fff", { ...TS, left: "auto", right: "219.5px" }, B);
         pressButton("button_demolish", 1174, 693, 156, 156, () => dialog("DEMOLISH", "Demolishing is not available in the browser version yet."), "Demolish", B);
         image("line-blue_corner_list", 24, 678, { parent: B }); hline(B, 56, 778, 1206);
@@ -1167,7 +1224,7 @@
       else if (tabs[sp.tab] === "TRADE") tradeTab(B, pl);
       else if (tabs[sp.tab] === "ARTIFACTS") digTab(B, pl);
       else if (tabs[sp.tab] === "MISSIONS") missionTab(B, pl);
-      else if (tabs[sp.tab] === "INFO") text("No reference for this tab yet.", 56, 345, 38, SKY, T, B);
+      else if (tabs[sp.tab] === "INFO") infoTab(B, cur.type, nxt);
       else shipyardTab(B, pl, sp.tab === 1 ? "s" : "c");
     };
     sp.draw();
@@ -1175,12 +1232,12 @@
     a.quote(p0.id, type, st.level + 1).then((v) => { if (sp && sp.planet === p0.id && v) { sp.q = { level: st.level + 1, v }; sp.sig = ""; sp.draw(); } });
   }
 
-  const SHIP_UI = [[1, "icon_terran_fighter", "ship-icon_fighterI", "FIGHTER MK I", "Good vs Interceptors"], [8, "icon_terran_freighter", "ship-icon_freighterI", "FREIGHTER MK I", "Good for cargo"],
-    [5, "icon_terran_bomber", "ship-icon_bomberI", "BOMBER MK I", "Good vs Fighters"], [3, "icon_terran_interceptor", "ship-icon_interceptorI", "INTERCEPTOR MK I", "Good vs Bombers"],
-    [2, "icon_terran_fighter_advanced", "ship-icon_fighterII", "FIGHTER MK II", "Best vs Interceptors"], [9, "icon_terran_freighter_advanced", "ship-icon_freighterII", "FREIGHTER MK II", "Best for cargo"],
-    [6, "icon_terran_bomber_advanced", "ship-icon_bomberII", "BOMBER MK II", "Best vs Fighters"], [4, "icon_terran_interceptor_advanced", "ship-icon_interceptorII", "INTERCEPTOR MK II", "Best vs Bombers"]];
-  const CARRIER_UI = [[1, "icon_terran_commandship", "ship-icon_carrierI", "CARRIER MK I", "The backbone of our navy"], [5, "icon_terran_commandship_2", "ship-icon_carrierII", "CARRIER MK II", "More capacity"],
-    [9, "icon_terran_commandship_3", "ship-icon_carrierIII", "CARRIER MK III", "Doubled capacity"], [13, "icon_void_commandship", "ship-icon_carrier_void", "VOID CARRIER", "Superior alien technology"]];
+  const SHIP_UI = [[1, "icon_terran_fighter", "ship-icon_fighterI", "FIGHTER MK I", "FIGHTER"], [8, "icon_terran_freighter", "ship-icon_freighterI", "FREIGHTER MK I", "FREIGHTER"],
+    [5, "icon_terran_bomber", "ship-icon_bomberI", "BOMBER MK I", "BOMBER"], [3, "icon_terran_interceptor", "ship-icon_interceptorI", "INTERCEPTOR MK I", "INTERCEPTOR"],
+    [2, "icon_terran_fighter_advanced", "ship-icon_fighterII", "FIGHTER MK II", "FIGHTER_ADV"], [9, "icon_terran_freighter_advanced", "ship-icon_freighterII", "FREIGHTER MK II", "FREIGHTER_ADV"],
+    [6, "icon_terran_bomber_advanced", "ship-icon_bomberII", "BOMBER MK II", "BOMBER_ADV"], [4, "icon_terran_interceptor_advanced", "ship-icon_interceptorII", "INTERCEPTOR MK II", "INTERCEPTOR_ADV"]];
+  const CARRIER_UI = [[1, "icon_terran_commandship", "ship-icon_carrierI", "CARRIER MK I", "CARRIER_MK1"], [5, "icon_terran_commandship_2", "ship-icon_carrierII", "CARRIER MK II", "CARRIER_MK2"],
+    [9, "icon_terran_commandship_3", "ship-icon_carrierIII", "CARRIER MK III", "CARRIER_MK3"], [13, "icon_void_commandship", "ship-icon_carrier_void", "VOID CARRIER", "CARRIER_VOID"]];
   const qcache = new Map();
   function getQ(url) { if (!qcache.has(url)) qcache.set(url, fetch(url).then((r) => (r.ok ? r.json() : null)).then((q) => (q && !q.error ? q : null)).catch(() => null).then((q) => { if (sp) { sp.qv++; } return q; })); return qcache.get(url); }
   const yardOf = (pl) => pl.structures.find((x) => x.type === 2 && x.level > 0);
@@ -1197,7 +1254,7 @@
     if (sp.sel && sp.sel.kind === kind) return orderView(B, pl, kind, list.find((r) => r[0] === sp.sel.t), y, count);
     const sc = scroller(B, 17, 286, 1245, 1070, 1247), I = sc.inner;
     list.forEach((r, i) => {
-      const [t, pic, badge, name, desc] = r, R = i * 171.5, q = unitQ(pl, kind, t), ok = t !== 13 && (!q || !gate(q, kind)), open = () => { sp.sel = { kind, t }; sp.qty = 1; sp.sig = ""; sp.draw(); };
+      const [t, pic, badge, name, tag] = r, desc = gameText("DESC_SHIPYARD_" + tag), R = i * 171.5, q = unitQ(pl, kind, t), ok = t !== 13 && (!q || !gate(q, kind)), open = () => { sp.sel = { kind, t }; sp.qty = 1; sp.sig = ""; sp.draw(); };
       image("list_bg_bar2", 18, R + 63, { parent: I });
       const im = image(pic, 0, 0, { parent: I }); im.onload = () => { im.style.left = 163 - 17 - im.naturalWidth / 2 + "px"; im.style.top = R + 85 - im.naturalHeight / 2 + "px"; };
       text(String(count(t)), 291 - 17, R + 57, 44, "#fff", T, I);
@@ -1216,7 +1273,7 @@
     const im = image(pic, 0, 0, { parent: B }); im.onload = () => { im.style.left = 317 - im.naturalWidth / 2 + "px"; im.style.top = 375 - im.naturalHeight / 2 + "px"; };
     text(String(count(t)), 450, 347, 44, "#fff", T, B); const bd = image(badge, 0, 0, { parent: B }); bd.onload = () => { bd.style.left = 626 - bd.naturalWidth / 2 + "px"; bd.style.top = 373 - bd.naturalHeight / 2 + "px"; };
     text(name.charAt(0) + name.slice(1).toLowerCase().replace(/ mk /i, " MK ").replace(/\bi{1,3}\b/g, (m) => m.toUpperCase()), 693, 347, 44, "#fff", T, B);
-    pressButton("button_small_info", 1184, 373, 128, 128, () => dialog(name, "Cost, build time and requirements are taken from the server.\nNo reference exists for this text yet."), "Information", B);
+    pressButton("button_small_info", 1184, 373, 128, 128, () => helpDialog(kind === "s" ? "ship" : "carrier", t, name), "Information", B);
     image("line-blue_corner_list", 24, 457 - 100, { parent: B }); hline(B, 56, 457, 1206);
     // quantity row: minus, slider, plus, amount, confirm
     const setQ = (v) => { sp.qty = Math.max(1, Math.min(max, Math.round(v))); sp.sig = ""; sp.draw(); };
@@ -1323,9 +1380,10 @@
   const shortOf = (a, pl, cost) => [1, 2, 3].filter((t, i) => a.curAmount(pl, t) < cost[i]).map((t) => a.RES[t].toLowerCase());
   const RT = { textShadow: "none", lineHeight: "56px" };
   function row(I, top, dx, o) {   // one 172 px row: optional round structure sprite, a white name, a second line, the buttons from o.buttons(y)
-    const x0 = (o.ring ? 153 : 56) - dx;
-    image("list_bg_bar2", (o.ring ? 135 : 35) - dx, top + 78, { parent: I }).style.width = (o.barW || 800) + "px";
+    const inset = !!(o.info || o.inset), x0 = (o.ring ? 153 : inset ? 120 : 56) - dx;
+    image("list_bg_bar2", (o.ring ? 135 : inset ? 102 : 35) - dx, top + 78, { parent: I }).style.width = (o.barW || 800) + "px";
     if (o.ring) ringIcon(I, 90 - dx, top + 90, o.ring);
+    if (o.info) infoButton(I, (o.ring ? 1030 : 70) - dx, top + 87, o.info);   // left of the row like the skill list; rows with a structure sprite: beside the build button
     text(o.name, x0, top + 28, 44, o.dim ? "#7e96a6" : o.nameColor || "#fff", { ...RT, letterSpacing: "2px" }, I);
     text(o.sub, x0, top + 89, 40, o.subColor || "#27d0f0", RT, I);
     if (o.buttons) o.buttons(top + 87);
@@ -1352,7 +1410,7 @@
       const sk = scrollKeep(bl, B, 17, 172, 1245, 1180, 1247), I = sk.I, dx = 17;
       types.forEach((t, i) => {
         const q = qs[i], short = q ? shortOf(a, pl, q.cost) : ["?"], can = !!q && free >= 0 && !short.length, top = i * 172;
-        row(I, top, dx, { ring: t, name: (a.STRUCT[t] || "Structure " + t).toUpperCase(), sub: free < 0 ? "NO FREE SLOT" : q ? costLine(q) + (short.length ? " — NOT ENOUGH " + short.join(", ").toUpperCase() : "") : "…", subColor: free < 0 || short.length ? "#ff7a66" : "#27d0f0",
+        row(I, top, dx, { ring: t, info: ["struct", t, null, levelSubs(t, 1)], name: (a.STRUCT[t] || "Structure " + t).toUpperCase(), sub: free < 0 ? "NO FREE SLOT" : q ? costLine(q) + (short.length ? " — NOT ENOUGH " + short.join(", ").toUpperCase() : "") : "…", subColor: free < 0 || short.length ? "#ff7a66" : "#27d0f0",
           buttons: (y) => { const b = pressButton("button_structure_construct", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.buildOrUpgrade(pl.id, t, free, 1); } catch (e) { a.log(e.message, true); return; } p.close(); openStructureList(); }, can ? "Build " + (a.STRUCT[t] || "") : (free < 0 ? "No free slot" : "Not enough resources") + ": " + (a.STRUCT[t] || ""), I); if (!can) dimmed(b); } });
       });
       sk.done(types.length * 172 + 10);
@@ -1378,7 +1436,7 @@
       const level = have.get(id) || 0, job = busy.get(id), t = a.TECH[id] || ["Technology " + id, ""], q = job ? null : cq("t:" + pl.id + ":" + id + ":" + (level + 1) + ":" + lab.level, () => a.quoteTech(pl.id, id, level + 1, lab.id, lab.level));
       let why = ""; if (q) { if (q.level > q.max_level) why = "MAXIMUM LEVEL"; else if (!used.has(id) && used.size >= q.slots) why = "ALL " + q.slots + " LABORATORY SLOTS IN USE"; else if (q.lab_level < q.lab_needed) why = "NEEDS LABORATORY LEVEL " + q.lab_needed; else if (q.item && !q.item_owned) why = "NEEDS A BLUEPRINT ITEM"; else { const s = shortOf(a, pl, q.cost); if (s.length) why = "NOT ENOUGH " + s.join(", ").toUpperCase(); } }
       const can = !!q && !why;
-      row(I, i * 172, dx, { name: t[0].toUpperCase() + (level ? "   LEVEL " + level : ""), sub: job ? "RESEARCHING LEVEL " + job.level + " · " + durTxt(job.end - a.nowSrv()) : why ? why : q ? "LEVEL " + q.level + ": " + costLine(q) : "…", subColor: why ? "#ff7a66" : "#27d0f0", dim: !job && !!why,
+      row(I, i * 172, dx, { info: ["tech", id], name: t[0].toUpperCase() + (level ? "   LEVEL " + level : ""), sub: job ? "RESEARCHING LEVEL " + job.level + " · " + durTxt(job.end - a.nowSrv()) : why ? why : q ? "LEVEL " + q.level + ": " + costLine(q) : "…", subColor: why ? "#ff7a66" : "#27d0f0", dim: !job && !!why,
         buttons: (y) => { if (job) { speedUp(I, 1174 - dx, y, job); return; } const b = pressButton("button_upgrade", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.orderResearch(lab.id, id, level + 1); } catch (e) { a.log(e.message, true); dialog("RESEARCH", "The server refused: " + (e.message || e)); } bumpAll(); }, can ? "Research" : why, I); if (!can) dimmed(b); } });
     });
     sk.done(a.TECH_ORDER.length * 172 + 10);
@@ -1389,21 +1447,21 @@
     const a = A(), sc = pl.structures.find((x) => x.type === 8 && x.level > 0); if (!sc) return;
     const drones = (pl.resources.find((r) => r.type === 5) || {}).amount || 0, sk = scrollKeep(sp, B, 17, 286, 1245, 1070, 1247), I = sk.I, dx = 17; let top = 0;
     const dq = cq("d:" + pl.id + ":" + sc.id, () => a.quoteJson("planet=" + pl.id + "&unit=drone&yard=" + sc.id)), n = Math.max(1, sp.qty), cost = dq ? dq.cost.map((c) => c * n) : [0, 0, 0], dShort = dq ? shortOf(a, pl, cost) : ["?"];
-    row(I, top, dx, { name: "SPY DRONES   " + fmt(drones) + " IN STOCK", sub: (dq ? costLine(dq, n) : "…") + (dShort.length && dq ? " — NOT ENOUGH " + dShort.join(", ").toUpperCase() : ""), subColor: dShort.length && dq ? "#ff7a66" : "#27d0f0", barW: 640,
+    row(I, top, dx, { info: ["res", 5], name: "SPY DRONES · " + fmt(drones), sub: (dq ? costLine(dq, n) : "…") + (dShort.length && dq ? " — NOT ENOUGH " + dShort.join(", ").toUpperCase() : ""), subColor: dShort.length && dq ? "#ff7a66" : "#27d0f0", barW: 640,
       buttons: (y) => {
         pressButton("button_minus", 770 - dx, y, 156, 156, () => { sp.qty = Math.max(1, sp.qty - 1); sp.sig = ""; sp.draw(); }, "Fewer", I); text(String(n), 868 - dx, y - 28, 44, "#fff", { ...RT, width: "100px", textAlign: "center" }, I); pressButton("button_plus", 1010 - dx, y, 156, 156, () => { sp.qty = Math.min(9999, sp.qty + 1); sp.sig = ""; sp.draw(); }, "More", I);
         const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (dShort.length || !dq) return; try { await a.simpleOrder("order " + n + " spy drones", [[211, a.W.concat([a.W.v(1, sc.id), a.W.v(2, n)])]]); } catch (e) { dialog("SPY DRONES", "The server refused: " + (e.message || e)); } bumpAll(); }, "Build spy drones", I); if (dShort.length || !dq) dimmed(b); } });
     top += 172;
-    for (const j of pl.droneJobs) { row(I, top, dx, { name: j.count + " SPY DRONES", sub: "READY IN " + durTxt(j.end - a.nowSrv()), buttons: (y) => speedUp(I, 1174 - dx, y, j) }); top += 172; }
+    for (const j of pl.droneJobs) { row(I, top, dx, { inset: true, name: j.count + " SPY DRONES", sub: "READY IN " + durTxt(j.end - a.nowSrv()), buttons: (y) => speedUp(I, 1174 - dx, y, j) }); top += 172; }
     [[0, "QUICK SCAN"], [1, "DEEP SCAN"]].forEach(([range, name]) => {
       const q = cq("s:" + pl.id + ":" + range, () => a.quoteJson("planet=" + pl.id + "&scan=" + range)), why = q && drones < q.drones ? "NEEDS " + q.drones + " SPY DRONE" + (q.drones > 1 ? "S" : "") : "", can = !!q && !why;
-      row(I, top, dx, { name, sub: q ? q.drones + " DRONE" + (q.drones > 1 ? "S" : "") + " · " + durTxt(q.seconds) + (why ? " — " + why : "") : "…", subColor: why ? "#ff7a66" : "#27d0f0",
+      row(I, top, dx, { info: ["scan", range, name], name, sub: q ? q.drones + " DRONE" + (q.drones > 1 ? "S" : "") + " · " + durTxt(q.seconds) + (why ? " — " + why : "") : "…", subColor: why ? "#ff7a66" : "#27d0f0",
         buttons: (y) => { const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.simpleOrder("start a " + name.toLowerCase(), [[204, a.W.concat([a.W.v(1, sc.id), a.W.v(2, range)])]]); } catch (e) { dialog(name, "The server refused: " + (e.message || e)); } bumpAll(); }, can ? "Start the scan" : why, I); if (!can) dimmed(b); } });
       top += 172;
     });
     for (const j of pl.scans) {
       const done = j.end <= a.nowSrv();
-      row(I, top, dx, { name: (j.range ? "DEEP SCAN" : "QUICK SCAN") + " RUNNING", sub: done ? "READY TO COLLECT" : durTxt(j.end - a.nowSrv()) + " LEFT", subColor: done ? "#7fe619" : "#27d0f0",
+      row(I, top, dx, { inset: true, name: (j.range ? "DEEP SCAN" : "QUICK SCAN") + " RUNNING", sub: done ? "READY TO COLLECT" : durTxt(j.end - a.nowSrv()) + " LEFT", subColor: done ? "#7fe619" : "#27d0f0",
         buttons: (y) => { if (!done) { speedUp(I, 1174 - dx, y, j); return; } pressButton("button_job-ready", 1174 - dx, y, 156, 156, async () => { try { await a.simpleOrder("collect the scan", [[210, a.W.v(1, j.id)]]); } catch (e) { dialog("SCAN", "The server refused: " + (e.message || e)); } bumpAll(); }, "Collect the scan", I); } });
       top += 172;
     }
@@ -1416,12 +1474,12 @@
     const a = A(), br = pl.structures.find((x) => x.type === 6 && x.level > 0); if (!br) return;
     const stock = (pl.resources.find((r) => r.type === 4) || {}).amount || 0, sk = scrollKeep(sp, B, 17, 286, 1245, 1070, 1247), I = sk.I, dx = 17; let top = 0;
     const q = cq("tr:" + pl.id + ":" + br.id, () => a.quoteJson("planet=" + pl.id + "&unit=troop&yard=" + br.id)), n = Math.max(1, sp.qty), cost = q ? q.cost.map((c) => c * n) : [0, 0, 0], short = q ? shortOf(a, pl, cost) : ["?"];
-    row(I, top, dx, { name: "TROOPS   " + fmt(stock) + " IN STOCK", sub: (q ? costLine(q, n) : "…") + (short.length && q ? " — NOT ENOUGH " + short.join(", ").toUpperCase() : ""), subColor: short.length && q ? "#ff7a66" : "#27d0f0", barW: 640,
+    row(I, top, dx, { info: ["res", 4], name: "TROOPS · " + fmt(stock), sub: (q ? costLine(q, n) : "…") + (short.length && q ? " — NOT ENOUGH " + short.join(", ").toUpperCase() : ""), subColor: short.length && q ? "#ff7a66" : "#27d0f0", barW: 640,
       buttons: (y) => {
         pressButton("button_minus", 770 - dx, y, 156, 156, () => { sp.qty = Math.max(1, sp.qty - stepOf(sp.qty - 1)); sp.sig = ""; sp.draw(); }, "Fewer troops", I); text(String(n), 868 - dx, y - 28, 44, "#fff", { ...RT, width: "100px", textAlign: "center" }, I); pressButton("button_plus", 1010 - dx, y, 156, 156, () => { sp.qty = Math.min(9999, sp.qty + stepOf(sp.qty)); sp.sig = ""; sp.draw(); }, "More troops", I);
         const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (short.length || !q) return; try { await a.simpleOrder("train " + n + " troops", [[209, a.W.concat([a.W.v(1, br.id), a.W.v(2, n)])]]); } catch (e) { dialog("TROOPS", "The server refused: " + (e.message || e)); } bumpAll(); }, "Train troops", I); if (short.length || !q) dimmed(b); } });
     top += 172;
-    for (const j of pl.troopJobs) { row(I, top, dx, { name: j.count + " TROOPS", sub: "READY IN " + durTxt(j.end - a.nowSrv()), buttons: (y) => speedUp(I, 1174 - dx, y, j) }); top += 172; }
+    for (const j of pl.troopJobs) { row(I, top, dx, { inset: true, name: j.count + " TROOPS", sub: "READY IN " + durTxt(j.end - a.nowSrv()), buttons: (y) => speedUp(I, 1174 - dx, y, j) }); top += 172; }
     sk.done(top + 10);
   }
 
@@ -1431,7 +1489,7 @@
     if (!mine.length) text("No missions yet: build spy drones and run a scan.", 56 - dx, 40, 38, SKY, RT, I);
     mine.forEach((m, i) => {
       const away = (home ? home.carriers : []).find((c) => c.travel && c.travel.mission === m.id), enemy = m.enemy.length ? m.enemy.map((e) => (a.SHIP[e.ship] || "ship " + e.ship) + " (threat " + e.threat + ")").join(", ") : "no enemy fleet";
-      row(I, i * 172, dx, { name: (a.MISSION[m.type] || "Mission " + m.type).toUpperCase() + "   LEVEL " + m.level, sub: away ? "CARRIER #" + away.id + " BACK IN " + durTxt(away.travel.end - a.nowSrv()) : "EXPIRES IN " + durTxt(m.expires - a.nowSrv()) + " · " + enemy.toUpperCase(), subColor: away ? "#7fe619" : "#27d0f0", barW: 1000,
+      row(I, i * 172, dx, { info: ["mission", m.type], name: (a.MISSION[m.type] || "Mission " + m.type).toUpperCase() + "   LEVEL " + m.level, sub: away ? "CARRIER #" + away.id + " BACK IN " + durTxt(away.travel.end - a.nowSrv()) : "EXPIRES IN " + durTxt(m.expires - a.nowSrv()) + " · " + enemy.toUpperCase(), subColor: away ? "#7fe619" : "#27d0f0", barW: 1000,
         buttons: (y) => { if (away) return; pressButton("button_next", 1174 - dx, y, 156, 156, () => sendCarrier(pl, m), "Send a carrier", I); } });
     });
     sk.done(Math.max(1, mine.length) * 172 + 10);
@@ -1496,8 +1554,8 @@
     if (start) { S.selected = start; try { await a.refreshPlanets([start]); } catch (e) { /* the poll catches up */ } showView("planet"); return; }
     const q = await a.quoteJson("planet=" + S.order[0] + "&jumpgate=1");
     if (q && q.locked) { dialog("JUMPGATE", "The jumpgate is still closed. Finish the tutorial missions of the home system first:\n" + q.left.map((x) => "- " + x.text).join("\n")); return; }
-    try { await a.call([[241, new Uint8Array(0)]]); await a.refreshAccount(); } catch (e) { dialog("JUMPGATE", "Unable to open jumpgate.\n" + (e.message || e)); return; }
-    const d = dialog("JUMPGATE OPENED", "Now that we've opened the jumpgate for the first time, there's some important information you should know.\n\n- Our home system is always safe from enemy attacks. No other commander can see or access it.\n\n- Alliances will now be an essential part of our operations. Let's create one ourselves or join an existing one.\n\n- The amount of planets we can hold outside of our home system is limited, as is the number of ships and carriers. The limit increases with every new commander level (the current limits are displayed in the commander profile).\n\n- When a fleet passes through a jumpgate, it will be put on a cooldown before it can be used again.");
+    try { await a.call([[241, new Uint8Array(0)]]); await a.refreshAccount(); } catch (e) { dialog("JUMPGATE", gameText("ERROR_CANNOT_OPEN_JUMPGATE", null, "The jumpgate could not be opened.") + "\n" + (e.message || e)); return; }
+    const d = dialog("JUMPGATE OPENED", gameText("OPENED_JUMPGATE_MESSAGE", null, "The outer galaxy is open."));
     const pi = image(bigPortrait(1, true), 0, 0, { parent: d.root }); pi.onload = () => { const k = 0.7; pi.style.width = pi.naturalWidth * k + "px"; pi.style.left = 1420 - pi.naturalWidth * k / 2 + "px"; pi.style.top = 560 - pi.naturalHeight * k / 2 + "px"; };
   }
 
@@ -1656,7 +1714,7 @@
 
   /* ITEM OFFER: the commander's ITEMS tab buttons (SHOP / GET MORE) open it: the card picture, the effect text, what is owned, the price, the amount and BUY (278). onDone redraws the tab. */
   function itemOffer(id, onDone) {
-    const a = A(), S = a.S, [name, desc] = ITEMS[id] || ["ITEM " + id, ""], p = panel({ x: 127, y: 168, w: 1792, h: 1200, icon: "headline_icon_inventory", title: "ITEM OFFER", headY: 140, closeDx: 97, titleX: 239, crossY: [383, 661, 937, 1215], dim: true });
+    const a = A(), S = a.S, [name] = ITEMS[id] || ["ITEM " + id], desc = itemDesc(id), p = panel({ x: 127, y: 168, w: 1792, h: 1200, icon: "headline_icon_inventory", title: "ITEM OFFER", headY: 140, closeDx: 97, titleX: 239, crossY: [383, 661, 937, 1215], dim: true });
     hline(p.root, 36, 162, 1792 - 73); const body = el("div", { position: "absolute", left: 0, top: 0, width: "1792px", height: "1200px" }, p.root); let qty = 1, Q = undefined;
     a.quoteJson("planet=" + S.order[0] + "&itemlist=1").then((q) => { Q = q; draw(); });
     const draw = () => {
@@ -2096,7 +2154,7 @@
       // previous / next carrier (Lb_t75: round arrows at the sides, centres about (110, 766) and (1936, 766)), in the fleet list's order (home planet, by id)
       const step = (k) => { const prev = cv3.c ? { sp: cv3.void ? "void" : (SPECIES[A().S.race] || "terran"), mk: cv3.mkNum, colour: cv3.colour } : null; const S = A().S, home = S.planets.get(S.order[0]), list = home ? [...home.carriers].sort((x, y) => x.id - y.id) : []; if (!list.length) return; const i = list.findIndex((x) => x.id === cv3.c.id); openCarrier(list[(i + k + list.length) % list.length]); if (prev && cv3.c) cv3.slide = { from: prev, dir: k, p: 0, v: 0 };   /* same tick as the switch: no frame of the new ship at the centre */ };
       // info (Lb_t75: the round "i" at about (1484, 516)): the carrier's data as a dialog until the game's info panel is rebuilt
-      pressButton("button_small_info", 1484, 516, 128, 128, () => { const c = cv3.c, pm = planetMeta(c.at), t = c.type || 1; dialog("CARRIER #" + c.id, (MKNAME[t - (t - 1) % 4] || "MK") + " - level " + (c.level || 1) + (cv3.colour ? ", " + cv3.colour + " upgrades" : "") + "\n" + (c.moving ? "in flight" : "at " + (pm ? pm.name : c.at)) + "\nShips: " + (c.ships && c.ships.length ? c.ships.map((x) => x.count + " x " + (A().SHIP[x.type] || x.type)).join(", ") : "none") + "\n\nOrders (load, relocate, upgrade) are in the plain interface for now."); }, "Carrier information", L);
+      pressButton("button_small_info", 1484, 516, 128, 128, () => { const c = cv3.c, pm = planetMeta(c.at), t = c.type || 1; helpDialog("carrier", t - (t - 1) % 4, "CARRIER #" + c.id, null, (MKNAME[t - (t - 1) % 4] || "MK") + " - level " + (c.level || 1) + (cv3.colour ? ", " + cv3.colour + " upgrades" : "") + "\n" + (c.moving ? "in flight" : "at " + (pm ? pm.name : c.at)) + "\nShips: " + (c.ships && c.ships.length ? c.ships.map((x) => x.count + " x " + (A().SHIP[x.type] || x.type)).join(", ") : "none")); }, "Carrier information", L);
       pressButton("button_back", 110, 766, 156, 156, () => step(-1), "Previous carrier", L); pressButton("button_next", 1936, 766, 156, 156, () => step(1), "Next carrier", L);
       L.onpointerdown = (e) => { if (e.target !== L) return; cv3.drag = { x: e.clientX, y: e.clientY, yaw: cv3.yaw, pitch: cv3.pitch, k: 2048 / L.getBoundingClientRect().width }; L.setPointerCapture(e.pointerId); };
       L.onpointermove = (e) => { const d = cv3.drag; if (!d) return; const C = d.k * 0.5 * 0.001; cv3.yaw = d.yaw + (e.clientX - d.x) * C; cv3.pitch = Math.max(0.2, Math.min(1, d.pitch + (e.clientY - d.y) * C)); };
@@ -2130,8 +2188,6 @@
     if (fl) fl.p.close(); showView("carrier"); carrierUpgradeInfo(); return true;
   }
   const COL_NAME = { 1: "RED", 2: "BLUE", 3: "YELLOW" }, COL_CSS = { 1: "#ff5a4a", 2: "#4aa8ff", 3: "#ffd23a" }, OFF_COL = { 1: 2, 2: 1, 3: 3 }, COL_OFF = { 1: 2, 2: 1, 3: 3 };   // type offset <-> colour (ruleset COLOUR_OFFSET)
-  const UPG_TEXT = { 1: "increases attack and accuracy of bombers and fighters by <VALUE>%", 2: "increases defense and hitpoints for interceptors and fighters by <VALUE>%",
-    3: "increases the carrier's speed by <VALUE>%" };   // data/loca_en.tsv INFO_UPGRADE_ARTIFACT_RED / BLUE / YELLOW
   function carrierNext() {   // -> { colour, type, level } of the next upgrade, or null at the top level
     const c = cv3.c, t = c.type || 1, off = (t - 1) % 4, tier = Math.floor((t - 1) / 4);
     if (off) { const lv = (c.level || 1) + 1; return lv > 20 ? null : { colour: OFF_COL[off], type: t, level: lv }; }
@@ -2153,7 +2209,7 @@
     // Lb_t75: both lines right-aligned before the icon / button, "UPGRADE 2, COSTS" white, only "2/0" red (not enough artifacts; white assumed when enough), the bonus line cyan
     cv3.upT.textContent = "UPGRADE " + nx.level + ", COSTS "; const nh = el("span", { color: need != null && have >= need ? "#fff" : "#f2606a" }, cv3.upT); nh.textContent = need != null ? need + "/" + have : "?";
     // the bonus line under it (Lb_t75 "increases ... by 7%"): the game's INFO_UPGRADE_ARTIFACT_* text, the next level's bonus from the quote (server carrier_bonus)
-    if (q && q.bonus) { cv3.upX.textContent = UPG_TEXT[nx.colour].replace("<VALUE>", +q.bonus.toFixed(1)); } cv3.upB.style.opacity = need != null && have >= need ? "" : ".4";
+    if (q && q.bonus) { cv3.upX.textContent = gameText("INFO_UPGRADE_ARTIFACT_" + COL_NAME[nx.colour], { VALUE: +q.bonus.toFixed(1) }); } cv3.upB.style.opacity = need != null && have >= need ? "" : ".4";
   }
   const freshCarrier = (id) => { const S = A().S, home = S.planets.get(S.order[0]); return home && home.carriers.find((x) => x.id === id); };
   async function carrierCmd(label, ext, body, title) {   // send one carrier request, reopen the view with the fresh record
@@ -2180,11 +2236,11 @@
       }; });
   }
   function demolishCarrier() {   // confirm with the game's text (INFO_REALLY_DEMOLISH_CARRIER), then 247
-    const a = A(), c = cv3.c, p = dialog("DEMOLISH", "Demolishing the carrier will also destroy all ships, troops, resources and artifacts on board. Are you sure you want to proceed?");
+    const a = A(), c = cv3.c, p = dialog("DEMOLISH", gameText("INFO_REALLY_DEMOLISH_CARRIER", null, "Demolish this carrier? Everything on board is lost."));
     const yes = text("DEMOLISH", 57, 900, 48, "#f2606a", { textShadow: "none", cursor: "pointer", pointerEvents: "auto" }, p.root);
     yes.onclick = async () => {
       p.close();
-      try { await a.simpleOrder("demolish carrier #" + c.id, [[247, a.W.v(1, c.id)]]); } catch (e) { dialog("DEMOLISH", "Unable to demolish carrier. " + (e.message || e)); return; }
+      try { await a.simpleOrder("demolish carrier #" + c.id, [[247, a.W.v(1, c.id)]]); } catch (e) { dialog("DEMOLISH", gameText("INFO_CANNOT_DEMOLISH", null, "The carrier could not be demolished.") + " " + (e.message || e)); return; }
       const S = a.S, home = S.planets.get(S.order[0]), list = home ? [...home.carriers].filter((x) => x.id !== c.id).sort((x, y) => x.id - y.id) : [];
       if (home) home.carriers = home.carriers.filter((x) => x.id !== c.id);   // the planet merge keeps an emptied list (app.js mergePlanet)
       if (list.length) openCarrier(list[0]); else { showView("planet"); openFleets(); }
@@ -2855,7 +2911,7 @@
         .pm-sep{height:1.5px;margin:6px 10px;background:#01d4fd;opacity:.6}`;
       document.head.append(st);
     }
-    const ICON = { menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
+    const ICON = { help: "M9 9a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1.1-1.3 2.1v.4M12 18.5v.1", menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
     const orb = (k) => '<span class="pm-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[k] + '"/></svg></span>';
     const btn = el("button", null, root); btn.className = "pm-btn"; btn.innerHTML = orb("menu") + "<span>Menu</span>"; btn.title = "Menu";
     const menu = el("div", { display: "none" }, root); menu.className = "pm-menu";
@@ -2863,7 +2919,8 @@
     const item = (label, icon, fn) => { const b = el("button", null, menu); b.className = "pm-item"; b.innerHTML = orb(icon) + "<span>" + label + "</span>";
       b.onclick = () => { hide(); fn(); }; return b; };
     const sep = () => { el("div", null, menu).className = "pm-sep"; };
-    // players get the Original look only (owner 2026-12-07): no other views here, just the save and log-out options
+    // players get the Original look only (owner 2026-12-07): no other views here, just help, the save and the log-out options
+    item("Help", "help", () => openHelp()); sep();
     if (window.GoFAServer && window.GoFAServer.browser) {
       item("Export save", "up", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
       item("Import save", "down", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
@@ -2879,6 +2936,7 @@
     if (window.GoFAArt) await window.GoFAArt.ready;
     const root = document.getElementById("port"); root.hidden = false; document.body.style.overflow = "hidden";
     if (!ready) build();
+    if (window.GoFAHelp) window.GoFAHelp.load();   // the screens take their sentences from the player's copy
     fit(); update(); timer = setInterval(update, 1000);
   }
   function close() { while (panels.length) panels[panels.length - 1].close(); document.getElementById("port").hidden = true; document.body.style.overflow = ""; clearInterval(timer); }

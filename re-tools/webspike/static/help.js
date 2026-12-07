@@ -1,10 +1,11 @@
-/* Help tab and tooltips for the plain interface, in the game's own words.
+/* The game's texts: the Help tab and tooltips of the plain interface, and every sentence of the game the Original look (port.js) shows.
    The texts are NOT in this file: they come from the relay's /relay/loca (data/loca_en.tsv, the owner's local, git-ignored copy of the
    game's text). This file holds only key names (which text belongs to which building, ship, tech, skill, item, mission) and the layout.
    No game rule is computed here: the texts say what a thing does, the numbers on the page still come from the server. */
 (function () {
   "use strict";
-  const PREFIXES = ["DESC_", "CAPTION_", "HEADER_INVENTORY_", "ACHIEVEMENT_", "TUTORIAL_"];
+  const PREFIXES = ["DESC_", "CAPTION_", "HEADER_INVENTORY_", "ACHIEVEMENT_", "TUTORIAL_", "INFO_", "MSG_", "OPENED_JUMPGATE_",
+    "ERROR_CANNOT_OPEN_JUMPGATE", "ERROR_INSUFFICIENT_SKILLPOINTS"];
   let T = null, failed = "", loading = null;
 
   // ---- id -> key tables (ids are those of app.js: STRUCT, RES, SHIP, CARRIER, TECH, SKILLS, ITEM, MISSION) -------------------------
@@ -73,16 +74,19 @@
     7: "DEEP_ANOMALY", 8: "DEEP_NPC_OUTPOST", 9: "DEEP_SHIP_WRECK", 10: "QUICK_PIRATE_FIGHTERS", 11: "QUICK_PIRATE_BOMBERS", 12: "QUICK_PIRATE_INTERCEPTORS",
     13: "QUICK_PIRATE_HIDEOUT", 14: "QUICK_MERCHANT_UNDERATTACK", 15: "QUICK_ANOMALY_COMBAT", 16: "QUICK_ANOMALY", 17: "QUICK_WRECK_LOOTING",
     18: "QUICK_UNKNOWN_SHIPWRECK", 19: "DEEP_RESCUE", 20: "DEEP_NPC_OUTPOST_SMALL", 21: "DEEP_NPC_OUTPOST_BIG", 22: "DEEP_NPC_OUTPOST_ELITE" };
-  // the 26 tutorial missions in the order of the mission list: [ACHIEVEMENT_<a> = name, <a>_DESC = text, TUTORIAL_<b> = requirement]
-  const TUTORIAL = [["BUILD_METAL_EXTRACTOR", "BUILD_METAL_EXTRACTOR"], ["BUILD_HQ_LVL_2", "UPGRADE_HQ"], ["UPGRADE_METAL_EXTRACTOR", "UPGRADE_METAL_EXTRACTOR"],
-    ["BUILD_SHIPYARD", "BUILD_SHIPYARD"], ["PRODUCE_CARRIER", "BUILD_CARRIER"], ["PRODUCE_REGULAR_SHIPS", "BUILD_SHIPS"], ["START_COLONIZE", "COLONIZE"],
-    ["SETUP_CARRIER_WITH_RESOURCES", "TRANSFER_RESOURCES"], ["START_DELIVER", "DELIVER"], ["PERFORMED_BATTLE", "BATTLE"],
-    ["BUILD_INTELLIGENCE_STRUCTURE", "BUILD_INTELLIGENCE"], ["PRODUCE_SPY_DRONES", "BUILD_SPY_DRONES"], ["SPIED_PLANET", "ESPIONAGE"],
-    ["BUILD_BARRACKS", "BUILD_BARRACKS"], ["PRODUCE_MARINES", "BUILD_TROOPS"], ["SETUP_CARRIER_WITH_MARINES", "TRANSFER_TROOPS"],
-    ["SCANNED_FOR_MISSION", "SCAN_MISSION"], ["FINISHED_MISSION", "COMPLETE_MISSION"], ["BUILD_LABORATORY", "BUILD_LABORATORY"],
-    ["ACTIVATE_TECH", "RESEARCH_TECH"], ["BUILD_TRADE_CENTER", "BUILD_TRADE_CENTER"], ["EXCHANGE_RESOURCES", "EXCHANGE_RESOURCES"],
-    ["CLAIMED_SKILL", "INCREASE_SKILL"], ["OPENED_JUMPGATE", "OPEN_JUMPGATE"], ["COMMANDER_LEVEL_10", "COMMANDER_LEVEL_10"],
-    ["JUMPED_THROUGH_JUMPGATE", "JUMP_THROUGH_JUMPGATE"]];
+  const SPECIES = {   // race id -> [name, description]; 4 = the robots (not playable)
+    1: ["CAPTION_RACE_TYPE_TERRAN", "DESC_INFOSCEEN_PROFILE_SPECIES_TERRAN"], 2: ["CAPTION_RACE_TYPE_VOSSK", "DESC_INFOSCREEN_PROFILE_SPECIES_VOSSK"],
+    3: ["CAPTION_RACE_TYPE_NIVELIAN", "DESC_INFOSCREEN_PROFILE_SPECIES_NIVELIAN"], 4: ["CAPTION_RACE_TYPE_ROBOTS", "DESC_INFOSCEEN_PROFILE_SPECIES_ROBOTS"] };
+  // the 26 tutorial missions in the order of the mission list: [server mission id, a, b]: ACHIEVEMENT_<a> = name, <a>_DESC = text, TUTORIAL_<b> = requirement
+  const TUTORIAL = [[2, "BUILD_METAL_EXTRACTOR", "BUILD_METAL_EXTRACTOR"], [3, "BUILD_HQ_LVL_2", "UPGRADE_HQ"], [4, "UPGRADE_METAL_EXTRACTOR", "UPGRADE_METAL_EXTRACTOR"],
+    [5, "BUILD_SHIPYARD", "BUILD_SHIPYARD"], [6, "PRODUCE_CARRIER", "BUILD_CARRIER"], [8, "PRODUCE_REGULAR_SHIPS", "BUILD_SHIPS"], [10, "START_COLONIZE", "COLONIZE"],
+    [11, "SETUP_CARRIER_WITH_RESOURCES", "TRANSFER_RESOURCES"], [12, "START_DELIVER", "DELIVER"], [14, "PERFORMED_BATTLE", "BATTLE"],
+    [16, "BUILD_INTELLIGENCE_STRUCTURE", "BUILD_INTELLIGENCE"], [17, "PRODUCE_SPY_DRONES", "BUILD_SPY_DRONES"], [18, "SPIED_PLANET", "ESPIONAGE"],
+    [19, "BUILD_BARRACKS", "BUILD_BARRACKS"], [20, "PRODUCE_MARINES", "BUILD_TROOPS"], [21, "SETUP_CARRIER_WITH_MARINES", "TRANSFER_TROOPS"],
+    [23, "SCANNED_FOR_MISSION", "SCAN_MISSION"], [24, "FINISHED_MISSION", "COMPLETE_MISSION"], [26, "BUILD_LABORATORY", "BUILD_LABORATORY"],
+    [28, "ACTIVATE_TECH", "RESEARCH_TECH"], [29, "BUILD_TRADE_CENTER", "BUILD_TRADE_CENTER"], [30, "EXCHANGE_RESOURCES", "EXCHANGE_RESOURCES"],
+    [37, "CLAIMED_SKILL", "INCREASE_SKILL"], [42, "OPENED_JUMPGATE", "OPEN_JUMPGATE"], [49, "COMMANDER_LEVEL_10", "COMMANDER_LEVEL_10"],
+    [51, "JUMPED_THROUGH_JUMPGATE", "JUMP_THROUGH_JUMPGATE"]];
 
   // ---- text helpers ---------------------------------------------------------------------------------------------------------------------
   const L = (k) => (T && T[k]) || "";
@@ -92,6 +96,19 @@
   // " | " in the game's texts marks a line break; a lone "|" between spaces too
   const paras = (s, subs) => fill(s, subs).split(/\s*\|\s*/).map((x) => x.trim()).filter(Boolean);
   const text = (k, subs) => paras(L(k), subs).join("\n");
+  // one text as it stands, its blank lines kept; "" while the texts are not loaded
+  const say = (k, subs) => fill(L(k), subs).replace(/\s*\|\s*/g, "\n");
+  // [name, text, requirement] of a tutorial mission (the server's id), or null
+  function tutorial(id) {
+    const t = TUTORIAL.find((x) => x[0] === +id);
+    return T && t ? [L("ACHIEVEMENT_" + t[1]), say("ACHIEVEMENT_" + t[1] + "_DESC"), say("TUTORIAL_" + t[2])] : null;
+  }
+  // an achievement's texts, one per star: DESC_ACHIEV_<key>_1.. or the single DESC_ACHIEV_<key>
+  function achievement(key) {
+    const k = "DESC_ACHIEV_" + key.replace(/^ACHIEV_/, ""), out = [];
+    for (let i = 1; L(k + "_" + i); i++) out.push(say(k + "_" + i));
+    return out.length ? out : L(k) ? [say(k)] : [];
+  }
 
   // entry for kind/id: { name, paras:[...] } or null when the texts are not loaded or the id is unknown
   function entry(kind, id, subs) {
@@ -107,6 +124,7 @@
     else if (kind === "item" && ITEM[id]) { name = L("HEADER_INVENTORY_ITEM_" + ITEM[id]); add("DESC_INVENTORY_ITEM_" + ITEM[id]); }
     else if (kind === "scan") { name = L(id ? "CAPTION_SCAN_TYPE_DEEP_SCAN" : "CAPTION_SCAN_TYPE_QUICK_SCAN"); add(id ? "DESC_INFOSCREEN_JOB_DEEPSCAN" : "DESC_INFOSCREEN_JOB_QUICKSCAN"); }
     else if (kind === "mission" && MISSION[id]) { name = L("CAPTION_MISSION_" + MISSION[id]); add("DESC_SHORT_INFOSCREEN_MISSION_" + MISSION[id]); add("DESC_MISSION_" + MISSION[id]); }
+    else if (kind === "species" && SPECIES[id]) { name = L(SPECIES[id][0]); add(SPECIES[id][1]); }
     else return null;
     return ps.length || name ? { name, paras: ps } : null;
   }
@@ -119,11 +137,12 @@
   // ---- loading ----------------------------------------------------------------------------------------------------------------------------
   function load() {
     if (loading) return loading;
+    failed = "";
     loading = fetch("/relay/loca?prefix=" + PREFIXES.join(",")).then(async (r) => {
       if (!r.ok) throw new Error(r.status === 404 ? "the relay has no data/loca_en.tsv (the game's text file)" : "the relay answered " + r.status);
       T = await r.json();
       window.dispatchEvent(new Event("gofa-help-ready"));
-    }).catch((e) => { failed = e.message || String(e); });
+    }).catch((e) => { failed = e.message || String(e); loading = null; });   // a later call tries again
     return loading;
   }
 
@@ -133,7 +152,7 @@
     const raw = (name, keys) => ({ name: L(name), paras: [].concat(...keys.map((k) => paras(L(k)))) });
     return [
       { id: "start", title: "Getting started: the tutorial missions", intro: [],
-        entries: TUTORIAL.map(([a, b]) => ({ name: L("ACHIEVEMENT_" + a), paras: paras(L("ACHIEVEMENT_" + a + "_DESC")).concat(L("TUTORIAL_" + b) ? ["Requirement: " + L("TUTORIAL_" + b).replace(/^\s*-\s*/, "")] : []) })) },
+        entries: TUTORIAL.map(([, a, b]) => ({ name: L("ACHIEVEMENT_" + a), paras: paras(L("ACHIEVEMENT_" + a + "_DESC")).concat(L("TUTORIAL_" + b) ? ["Requirement: " + L("TUTORIAL_" + b).replace(/^\s*-\s*/, "")] : []) })) },
       { id: "structures", title: "Structures", intro: [], entries: E("struct", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) },
       { id: "resources", title: "Resources, troops and spy drones", intro: paras(L("DESC_INFOSCREEN_TYPE_TRADE")), entries: E("res", [1, 2, 3, 4, 5]) },
       { id: "ships", title: "Ships and carriers", intro: paras(L("DESC_SHIPYARD")), entries: E("ship", [1, 2, 3, 4, 5, 6, 8, 9]).concat(E("carrier", [1, 5, 9, 13])) },
@@ -144,8 +163,7 @@
           .concat(E("mission", Object.keys(MISSION).map(Number))) },
       { id: "items", title: "Items and artifacts", intro: paras(L("DESC_INFOSCREEN_SHOWROOM")), entries: E("item", ITEM_ORDER)
           .concat([raw("HEADER_INVENTORY_ITEM_ARTIFACT_RED", ["DESC_INFOSCREEN_ARTIFACT_RED"]), raw("HEADER_INVENTORY_ITEM_ARTIFACT_BLUE", ["DESC_INFOSCREEN_ARTIFACT_BLUE"]), raw("HEADER_INVENTORY_ITEM_ARTIFACT_YELLOW", ["DESC_INFOSCREEN_ARTIFACT_YELLOW"])]) },
-      { id: "species", title: "Species", intro: [], entries: [raw("CAPTION_RACE_TYPE_TERRAN", ["DESC_INFOSCEEN_PROFILE_SPECIES_TERRAN"]), raw("CAPTION_RACE_TYPE_VOSSK", ["DESC_INFOSCREEN_PROFILE_SPECIES_VOSSK"]),
-          raw("CAPTION_RACE_TYPE_NIVELIAN", ["DESC_INFOSCREEN_PROFILE_SPECIES_NIVELIAN"]), raw("CAPTION_RACE_TYPE_ROBOTS", ["DESC_INFOSCEEN_PROFILE_SPECIES_ROBOTS"])] },
+      { id: "species", title: "Species", intro: [], entries: E("species", [1, 2, 3, 4]) },
       { id: "alliances", title: "Alliances and leaderboards", intro: [], entries: [raw("CAPTION_MY_ALLIANCE", ["DESC_INFOSCREEN_ALLIANCE_MY_ALLIANCE"]),
           raw("CAPTION_UPPER_COMMANDER_PROGRESS", ["DESC_INFOSCREEN_LEADERBOARDS_COMMANDER_PROGRESS"]), raw("CAPTION_UPPER_ALLIANCE_SIZE", ["DESC_INFOSCREEN_LEADERBOARDS_ALLIANCE_SIZE"]),
           raw("CAPTION_UPPER_ALLIANCE_LEVEL", ["DESC_INFOSCREEN_LEADERBOARDS_ALLIANCE_LEVEL"]), raw("CAPTION_UPPER_ALLIANCE_WARFARE", ["DESC_INFOSCREEN_LEADERBOARDS_ALLIANCE_WARFARE"])] } ];
@@ -190,6 +208,6 @@
     search.oninput = draw; draw();
   }
 
-  window.GoFAHelp = { load, tip, entry, render, get ready() { return !!T; } };
+  window.GoFAHelp = { load, tip, entry, say, tutorial, achievement, topics, render, get ready() { return !!T; }, get failed() { return failed; } };
   window.addEventListener("DOMContentLoaded", load);
 })();
