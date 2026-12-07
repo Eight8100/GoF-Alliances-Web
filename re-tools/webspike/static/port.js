@@ -2710,7 +2710,7 @@
     const root = document.getElementById("port");
     frame = buildFrame(root);
     scaleBox = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", transformOrigin: "0 0", overflow: "hidden" }, root);
-    root.style.background = "radial-gradient(ellipse at 50% 40%, #16314f 0%, #0a1424 45%, #03050a 100%)";   // the page around the framed game screen
+    root.style.background = "radial-gradient(ellipse at 50% 40%, #2a5a86 0%, #163353 45%, #0a1626 100%)";   // the page around the framed game screen
     buildMenu(root);
     stage = scaleBox;
     // background: starfield + planet stand-in (the 3D scene is not rendered yet)
@@ -2776,13 +2776,15 @@
         .pframe .pf-cut.l,.pframe .pf-cut.r{width:var(--t);height:auto;top:auto;left:calc(var(--t) * -1)}
         .pframe .pf-cut.r{left:auto;right:calc(var(--t) * -1)}
         .pframe .pf-num{right:calc(var(--t) * 2.4);top:calc(var(--t) * -1);height:var(--t);display:flex;align-items:center;padding:0 6px;
-          font:500 calc(var(--t) * .62)/1 "Klavika","DIN Alternate",Bahnschrift,sans-serif;letter-spacing:.06em;color:rgba(20,30,40,.75);background:rgba(232,238,244,.55)}`;
+          font:500 calc(var(--t) * .62)/1 "Klavika","DIN Alternate",Bahnschrift,sans-serif;letter-spacing:.06em;color:rgba(20,30,40,.75);background:rgba(232,238,244,.55)}
+        .pframe .pf-beta{right:auto;left:calc(var(--t) * 2.4);font-weight:700;font-size:calc(var(--t) * .82);top:calc(var(--t) * -1.15);height:calc(var(--t) * 1.3);padding:0 9px;letter-spacing:.16em;color:rgba(10,20,30,.9)}`;
       document.head.append(st);
     }
     const i = (cls, css) => { const e = document.createElement("i"); e.className = cls; Object.assign(e.style, css || {}); f.append(e); return e; };
     i("pf-line");
     i("pf-cut", { left: "7%", width: "3%" }); i("pf-cut b", { left: "4%", width: "2.4%" }); i("pf-cut b", { right: "11%", width: "5%" });
     i("pf-cut l", { top: "62%", height: "4%" }); i("pf-cut r", { top: "22%", height: "3%" });
+    { const v = document.getElementById("lpVer"); i("pf-num pf-beta").textContent = "BETA" + (v && v.textContent ? " \u00b7 " + v.textContent : ""); }
     i("pf-num").textContent = "1931642559 \u00b7 0560 \u00b7 " + new Date().toISOString().slice(2, 10).replace(/-/g, "");
     return f;
   }
@@ -2829,29 +2831,42 @@
   }
 
   // the menu (top left, on the gradient): other views and page options; the game screens themselves have no way back to the page
-  function buildMenu(root) {
-    const FONT = '"Klavika", "DIN Alternate", Bahnschrift, "Arial Narrow", sans-serif', CUT = "polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)";
-    const btn = el("button", { position: "absolute", left: "14px", top: "14px", zIndex: 20, height: "38px", padding: "2px 16px 0", border: "0", borderRadius: "0", clipPath: CUT,
-      background: "rgba(94,200,239,.16)", color: "#5ec8ef", font: "600 14px/1 " + FONT, letterSpacing: ".24em", cursor: "pointer" }, root);
-    btn.textContent = "MENU"; btn.title = "Menu"; btn.setAttribute("aria-label", "Menu");
-    btn.onpointerenter = () => (btn.style.background = "rgba(94,200,239,.3)"); btn.onpointerleave = () => (btn.style.background = "rgba(94,200,239,.16)");
-    const menu = el("div", { position: "absolute", left: "14px", top: "60px", zIndex: 21, minWidth: "220px", padding: "8px 0", borderRadius: "0", clipPath: CUT,
-      background: "rgba(3,9,16,.96)", borderLeft: "2px solid #5ec8ef", display: "none", font: "500 16px/1.2 " + FONT, letterSpacing: ".12em", textTransform: "uppercase" }, root);
+  function buildMenu(root) {   // the login dialog's look (index.html .lp-*): round ringed buttons with captions, the menu a small framed blue box
+    if (!document.getElementById("pMenuCss")) {
+      const st = document.createElement("style"); st.id = "pMenuCss";
+      st.textContent = `.pm-btn{position:absolute;left:18px;top:16px;z-index:20;display:inline-flex;align-items:center;gap:12px;margin:0;padding:4px;border:0;background:none;color:#fff;cursor:pointer;
+          font:400 17px/1 "Klavika","DIN Alternate",Bahnschrift,"Arial Narrow",sans-serif;letter-spacing:.06em;text-transform:uppercase}
+        .pm-orb{flex:none;display:inline-grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#0a1824;color:#fff;
+          box-shadow:inset 0 0 0 2.5px #0a1824,inset 0 0 0 4.5px #eef3f6,0 0 0 3px rgba(4,24,38,.9),0 0 0 4.5px rgba(1,212,253,.55),0 0 12px 3px rgba(1,212,253,.25)}
+        .pm-orb svg{width:18px;height:18px}
+        .pm-btn:hover .pm-orb,.pm-item:hover .pm-orb{box-shadow:inset 0 0 0 2.5px #0a1824,inset 0 0 0 4.5px #fff,0 0 0 3px rgba(4,24,38,.9),0 0 0 4.5px #01d4fd,0 0 16px 5px rgba(1,212,253,.45)}
+        .pm-btn span:last-child,.pm-item span:last-child{padding-top:2px}
+        .pm-menu{position:absolute;left:12px;top:68px;z-index:21;min-width:230px;padding:10px 8px;border-radius:12px;border:2.5px solid #6f7a84;
+          background:radial-gradient(ellipse 90% 60% at 30% 0%,rgba(26,120,180,.5),transparent 70%),linear-gradient(180deg,#0b4a72,#03223a);
+          box-shadow:inset 0 0 0 4px #041a2a,inset 0 0 0 5.5px #01d4fd,0 14px 40px rgba(0,0,0,.7)}
+        .pm-item{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:8px 10px;border:0;background:none;color:#fff;cursor:pointer;text-align:left;
+          font:400 17px/1 "Klavika","DIN Alternate",Bahnschrift,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase}
+        .pm-item .pm-orb{width:34px;height:34px}.pm-item .pm-orb svg{width:16px;height:16px}
+        .pm-sep{height:1.5px;margin:6px 10px;background:#01d4fd;opacity:.6}`;
+      document.head.append(st);
+    }
+    const ICON = { menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
+    const orb = (k) => '<span class="pm-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[k] + '"/></svg></span>';
+    const btn = el("button", null, root); btn.className = "pm-btn"; btn.innerHTML = orb("menu") + "<span>Menu</span>"; btn.title = "Menu";
+    const menu = el("div", { display: "none" }, root); menu.className = "pm-menu";
     const hide = () => (menu.style.display = "none");
-    const item = (label, fn) => { const b = el("button", { display: "block", width: "100%", textAlign: "left", padding: "12px 18px 11px", margin: "0", border: "0", borderRadius: "0",
-      background: "transparent", color: "#e9eff6", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", cursor: "pointer" }, menu); b.textContent = label;
-      b.onpointerenter = () => { b.style.background = "rgba(94,200,239,.14)"; b.style.color = "#5ec8ef"; }; b.onpointerleave = () => { b.style.background = "transparent"; b.style.color = "#e9eff6"; };
+    const item = (label, icon, fn) => { const b = el("button", null, menu); b.className = "pm-item"; b.innerHTML = orb(icon) + "<span>" + label + "</span>";
       b.onclick = () => { hide(); fn(); }; return b; };
-    const sep = () => el("div", { height: "1px", background: "rgba(233,239,246,.14)", margin: "6px 18px" }, menu);
+    const sep = () => { el("div", null, menu).className = "pm-sep"; };
     // players get the Original look only (owner 2026-12-07): no other views here, just the save and log-out options
     if (window.GoFAServer && window.GoFAServer.browser) {
-      item("Export save", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
-      item("Import save", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
+      item("Export save", "up", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
+      item("Import save", "down", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
       sep();
     }
-    item("Log out", () => location.reload());
+    item("Log out", "out", () => location.reload());
     btn.onclick = (e) => { e.stopPropagation(); menu.style.display = menu.style.display === "none" ? "block" : "none"; };
-    document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target) && e.target !== btn) hide(); });
+    document.addEventListener("pointerdown", (e) => { if (!menu.contains(e.target) && !btn.contains(e.target)) hide(); });
     document.addEventListener("fullscreenchange", fit);
   }
 
