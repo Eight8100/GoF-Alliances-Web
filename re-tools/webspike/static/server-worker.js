@@ -137,6 +137,12 @@ async function handle(m) {
     await sync(false);
     return { imported: true };
   }
+  if (m.op === "forgetData") {   // "Remove game file": the data built from the IPA goes; the saves (state/, backups/) stay
+    frozen = true;
+    for (const n of FS.readdir(SAVE + "/data")) if (n !== "." && n !== "..") FS.unlink(SAVE + "/data/" + n);
+    await sync(false);
+    return { removed: true };
+  }
   if (m.op === "export") { const p = py.globals.get("gofa_export")(), b = p.toJs(); p.destroy(); return { bytes: b }; }
   if (m.op === "importSave") {
     frozen = true;   // the running server must not write its old state over the imported one

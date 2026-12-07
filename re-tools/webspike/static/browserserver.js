@@ -43,6 +43,7 @@
     a.download = "gofa-save-" + new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "") + ".zip";
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
+  S.forgetData = () => ask({ op: "forgetData" });
   S.importSave = async (file) => ask({ op: "importSave", bytes: new Uint8Array(await file.arrayBuffer()) });
 
   // the page part: shown only in the browser version (index.html #browserBox, #saveBtns)
@@ -64,8 +65,8 @@
         const s = await S.status(); clearTimeout(slow);
         st.textContent = s.imported ? "Game files loaded. You\u2019re ready to play." : "To play, load the game file (.ipa) from your own copy of Galaxy on Fire: Alliances 1.16.1. It stays on your device: nothing is uploaded.";
         if (s.imported && window.GoFAArt) { await GoFAArt.ready; if (!GoFAArt.url("background_race_terran.jpg")) st.textContent = "Game files loaded. Load the game file again to add the background pictures."; }   // imported before the backgrounds were taken from the IPA
-        $("ipaPick").hidden = false;
-        $("ipaPickText").textContent = s.imported ? "Load the game file again" : "Choose game file (.ipa)";
+        $("ipaPick").hidden = false; if ($("ipaRemove")) $("ipaRemove").hidden = !s.imported;
+        $("ipaPickText").textContent = s.imported ? "Load again" : "Choose game file (.ipa)";
         document.body.classList.toggle("needs-ipa", !s.imported); $("ipaLabel").textContent = s.imported ? "Game file" : "Get started";
         if (btn) { btn.disabled = !s.imported; if (!s.imported) btn.title = "import your IPA first"; }
         return s;
@@ -90,6 +91,11 @@
         if (!r.game) throw new Error("no galaxy map or texts inside: this is not the Galaxy on Fire: Alliances 1.16.1 IPA");
         to(100); st.textContent = "Done: starting the game ..."; setTimeout(() => location.reload(), 700);
       } catch (e) { $("ipaBar").hidden = true; st.textContent = "Import failed: " + e.message; await refresh(); }
+    };
+    if ($("ipaRemove")) $("ipaRemove").onclick = async () => {
+      if (!confirm("Remove the game file (.ipa data) from this browser? Your saved progress stays. To play again, load the game file again.")) return;
+      try { await S.forgetData(); if (window.GoFAArt) await GoFAArt.forget(); location.reload(); }
+      catch (e) { alert("Removing failed: " + e.message); }
     };
     const exp = () => S.exportSave().catch((e) => alert("Export failed: " + e.message));
     $("saveExport").onclick = exp; if ($("saveExport2")) $("saveExport2").onclick = exp;
