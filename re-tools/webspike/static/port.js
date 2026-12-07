@@ -2793,21 +2793,23 @@
 
   // the menu (top left, on the gradient): other views and page options; the game screens themselves have no way back to the page
   function buildMenu(root) {
-    const btn = el("button", { position: "absolute", left: "12px", top: "12px", zIndex: 20, width: "46px", height: "46px", borderRadius: "10px", border: "2px solid #fff",
-      background: "rgba(6,12,22,.85)", color: "#fff", font: "26px/1 system-ui, sans-serif", cursor: "pointer", padding: "0" }, root);
-    btn.textContent = "\u2630"; btn.title = "Menu"; btn.setAttribute("aria-label", "Menu");
-    const menu = el("div", { position: "absolute", left: "12px", top: "66px", zIndex: 21, minWidth: "240px", padding: "8px", borderRadius: "12px", border: "1px solid rgba(255,255,255,.35)",
-      background: "rgba(6,12,22,.96)", boxShadow: "0 8px 30px rgba(0,0,0,.6)", display: "none", font: "17px/1.3 system-ui, sans-serif" }, root);
+    const FONT = '"Klavika", "DIN Alternate", Bahnschrift, "Arial Narrow", sans-serif', CUT = "polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px)";
+    const btn = el("button", { position: "absolute", left: "14px", top: "14px", zIndex: 20, height: "38px", padding: "2px 16px 0", border: "0", borderRadius: "0", clipPath: CUT,
+      background: "rgba(94,200,239,.16)", color: "#5ec8ef", font: "600 14px/1 " + FONT, letterSpacing: ".24em", cursor: "pointer" }, root);
+    btn.textContent = "MENU"; btn.title = "Menu"; btn.setAttribute("aria-label", "Menu");
+    btn.onpointerenter = () => (btn.style.background = "rgba(94,200,239,.3)"); btn.onpointerleave = () => (btn.style.background = "rgba(94,200,239,.16)");
+    const menu = el("div", { position: "absolute", left: "14px", top: "60px", zIndex: 21, minWidth: "220px", padding: "8px 0", borderRadius: "0", clipPath: CUT,
+      background: "rgba(3,9,16,.96)", borderLeft: "2px solid #5ec8ef", display: "none", font: "500 16px/1.2 " + FONT, letterSpacing: ".12em", textTransform: "uppercase" }, root);
     const hide = () => (menu.style.display = "none");
-    const item = (label, fn) => { const b = el("button", { display: "block", width: "100%", textAlign: "left", padding: "11px 14px", margin: "0", border: "0", borderRadius: "8px",
-      background: "transparent", color: "#fff", font: "inherit", cursor: "pointer" }, menu); b.textContent = label;
-      b.onpointerenter = () => (b.style.background = "rgba(90,130,220,.35)"); b.onpointerleave = () => (b.style.background = "transparent");
+    const item = (label, fn) => { const b = el("button", { display: "block", width: "100%", textAlign: "left", padding: "12px 18px 11px", margin: "0", border: "0", borderRadius: "0",
+      background: "transparent", color: "#e9eff6", font: "inherit", letterSpacing: "inherit", textTransform: "inherit", cursor: "pointer" }, menu); b.textContent = label;
+      b.onpointerenter = () => { b.style.background = "rgba(94,200,239,.14)"; b.style.color = "#5ec8ef"; }; b.onpointerleave = () => { b.style.background = "transparent"; b.style.color = "#e9eff6"; };
       b.onclick = () => { hide(); fn(); }; return b; };
-    const sep = () => el("div", { height: "1px", background: "rgba(255,255,255,.18)", margin: "6px 4px" }, menu);
+    const sep = () => el("div", { height: "1px", background: "rgba(233,239,246,.14)", margin: "6px 18px" }, menu);
     // players get the Original look only (owner 2026-12-07): no other views here, just the save and log-out options
     if (window.GoFAServer && window.GoFAServer.browser) {
       item("Export save", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
-      item("Import save ...", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
+      item("Import save", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
       sep();
     }
     item("Log out", () => location.reload());

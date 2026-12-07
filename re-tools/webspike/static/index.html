@@ -77,10 +77,14 @@
   #log li { font: 12px/1.4 ui-monospace, Menlo, monospace; padding: 2px 0; border-bottom: 1px solid var(--line); } #log li.bad { color: var(--bad); }
   #tools button { margin: 0 6px 6px 0; font-size: 13px; }
   footer { max-width: 1200px; margin: 0 auto; padding: 0 16px 24px; color: var(--muted); font-size: 12px; }
-  /* login screen: the species backgrounds from the imported IPA fade in turn (loginbg.js), the text sits on the dark right side */
-  body.at-login { background: #000; color: #eef2f8; min-height: 100vh; }
+  /* Login screen, in the game's own visual language: its UI face (Klavika, read from the player's IPA; DIN / Bahnschrift before an import),
+     square and chamfered shapes like its panels, its cyan and amber. Text hangs off a thin rail on the right of the dark side of the backgrounds. */
+  body.at-login { --lp-cyan: #5ec8ef; --lp-amber: #f2a43a; --lp-ink: #e9eff6; --lp-dim: #9db0c4;
+    --lp-font: "Klavika", "DIN Alternate", "DIN Condensed", Bahnschrift, "Roboto Condensed", "Arial Narrow", sans-serif;
+    --lp-cut: polygon(10px 0, 100% 0, 100% calc(100% - 10px), calc(100% - 10px) 100%, 0 100%, 0 10px);
+    background: #000; color: var(--lp-ink); min-height: 100vh; font-family: var(--lp-font); }
   body.at-login header { position: fixed; top: 0; left: 0; right: 0; z-index: 3; background: transparent; border: 0; padding: 18px 28px; }
-  body.at-login header h1, body.at-login #saveBtns, body.at-login footer { display: none !important; }
+  body.at-login header h1, body.at-login #saveBtns, body.at-login footer, body.at-login #mode { display: none !important; }
   body.at-login main { max-width: none; padding: 0; }
   #loginbg { display: none; }
   body.at-login #loginbg { display: block; position: fixed; inset: 0; z-index: 0; overflow: hidden;
@@ -88,59 +92,58 @@
       linear-gradient(90deg, rgba(120,170,210,.07) 1px, transparent 1px) 0 0 / 6.25vw 6.25vw,
       radial-gradient(ellipse at 30% 45%, #0f2238 0%, #060a12 55%, #000 100%); }
   body.at-login #loginbg.art { background: #000; }
-  .lp-bar { height: 8px; border-radius: 4px; background: rgba(255,255,255,.14); overflow: hidden; margin: 4px 0 14px; }
-  .lp-bar i { display: block; height: 100%; width: 0; border-radius: 4px; background: linear-gradient(90deg, #2f6bff, #6fa0ff); transition: width .6s ease-out; }
-  /* gentle fade-ins: the panel's parts one after another on load; a part that appears later (unlocked, species choice) fades in when shown */
-  @keyframes lpfade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
-  body.at-login #loginpanel > *, body.at-login #speciesbox, body.at-login #mode { animation: lpfade .9s ease-out both; }
-  body.at-login #loginpanel > :nth-child(2) { animation-delay: .15s; } body.at-login #loginpanel > :nth-child(3) { animation-delay: .3s; }
-  body.at-login #loginpanel > :nth-child(4) { animation-delay: .45s; } body.at-login #mode { animation-delay: .5s; }
-  body.at-login .err:not(:empty) { animation: lpfade .45s ease-out both; }
-  @media (prefers-reduced-motion: reduce) { body.at-login #loginpanel > *, body.at-login #speciesbox, body.at-login #mode, body.at-login .err { animation: none; } }
-  body.needs-ipa #loginform, body.needs-ipa #loginSaves { display: none; }   /* onboarding: name, Play and saves unlock once the IPA is loaded */
-  body.needs-ipa #browserBox { border-top: 0; }
-  body.needs-ipa #browserBox .lp-text { font-size: 19px; }
-  body.needs-ipa #ipaPickLabel { background: #2f6bff; border-color: #2f6bff; font-size: 21px; padding: 14px 30px; }
-  body.needs-ipa #ipaPickLabel:hover { background: #4a80ff; }
   #loginbg .slide { position: absolute; inset: 0; background: #000 center / cover no-repeat; opacity: 0; transform-origin: 30% 50%; will-change: transform, opacity; backface-visibility: hidden; }
-  body.at-login #loginbg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 35%, rgba(0,0,0,.55) 58%, rgba(0,0,0,.85) 100%); }
-  body.at-login #loginpanel { position: relative; z-index: 2; margin: 0 0 0 auto; min-height: 100vh; width: min(484px, 100%); max-width: none; padding: 64px 52px 28px;
-    display: flex; flex-direction: column; justify-content: center; gap: 14px; text-align: right; }
-  .lp-beta { display: inline-block; vertical-align: super; margin-left: 10px; padding: 3px 8px; border: 1px solid #f0a640; border-radius: 6px; color: #f0a640;
-    font-size: 13px; font-weight: 700; letter-spacing: .14em; text-shadow: none; }
-  .lp-kicker { font-size: 15px; letter-spacing: .22em; text-transform: uppercase; color: #f0a640; }
-  .lp-title { font-size: 46px; line-height: 1.05; margin: 6px 0 10px; white-space: nowrap; font-weight: 700; letter-spacing: .01em; text-shadow: 0 2px 18px #000; }
-  .lp-text { font-size: 17px; line-height: 1.5; color: #c9d3e3; margin: 0 0 10px; text-shadow: 0 1px 8px #000; }
-  .lp-text.small { font-size: 16px; }
-  .lp-step { border-top: 1px solid rgba(255,255,255,.14); padding-top: 14px; }
-  body.at-login .lp-label { display: block; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; color: #8fb4ff; margin-bottom: 10px; }
-  .lp-num { display: none; } body.browser-mode .lp-num { display: inline; }
-  body.at-login #alias { font-size: 22px; padding: 12px 14px; text-align: right; background: rgba(8,12,20,.75); border: 1px solid rgba(255,255,255,.25); color: #fff; border-radius: 10px; }
-  body.at-login #alias:focus { outline: 2px solid #6c93ff; outline-offset: 1px; }
-  .lp-btn { display: inline-block; font-size: 18px; font-weight: 600; padding: 11px 24px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35);
-    background: rgba(20,28,44,.8); color: #fff; cursor: pointer; text-align: center; margin: 0; }
-  .lp-btn:hover { background: rgba(40,56,88,.9); border-color: #fff; }
-  .lp-primary { background: #2f6bff; border-color: #2f6bff; min-width: 200px; font-size: 21px; } .lp-primary:hover { background: #4a80ff; }
-  .lp-btn:disabled { opacity: .45; cursor: default; }
-  .lp-row { display: flex; gap: 12px; justify-content: flex-end; flex-wrap: wrap; }
-  body.at-login .err { font-size: 16px; color: #ff9d94; }
-  body.at-login #speciesbox { color: #dfe6f2; font-size: 17px; }   /* the species choice for a new name (app.js) */
-  body.at-login #speciesbox button { font-size: 17px; font-weight: 600; padding: 10px 18px; margin: 6px 0 0 8px; border-radius: 10px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,28,44,.85); color: #fff; }
-  body.at-login #speciesbox button:hover { background: rgba(40,56,88,.95); border-color: #fff; }
-  body.at-login #speciesbox label { display: inline; color: #dfe6f2; font-size: 16px; }
-  body.at-login #mode { font-size: 14px; padding: 4px 12px; background: rgba(0,0,0,.5); }
-  /* one column width for everything: full-width buttons, balanced text lines */
-  body.at-login .lp-btn { display: block; width: 100%; box-sizing: border-box; min-width: 0; }
+  body.at-login #loginbg::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, transparent 35%, rgba(0,0,0,.6) 60%, rgba(0,0,0,.88) 100%); }
+
+  body.at-login #loginpanel { position: relative; z-index: 2; margin: 0 7vw 0 auto; min-height: 100vh; width: min(420px, 100%); max-width: none; padding: 72px 26px 36px 0;
+    display: flex; flex-direction: column; justify-content: center; gap: 30px; text-align: right; border-right: 1px solid rgba(94,200,239,.35); }
+  .lp-kicker { font-size: 13px; letter-spacing: .32em; text-transform: uppercase; color: var(--lp-amber); }
+  .lp-title { font: 700 56px/1 var(--lp-font); margin: 8px 0 14px; white-space: nowrap; letter-spacing: -.01em; color: #fff; }
+  .lp-beta { display: inline-block; vertical-align: 14px; margin-left: 12px; padding: 4px 12px 3px; background: var(--lp-amber); color: #120b02;
+    font: 700 12px/1.2 var(--lp-font); letter-spacing: .24em; clip-path: polygon(7px 0, 100% 0, calc(100% - 7px) 100%, 0 100%); }
+  .lp-text { font-size: 17px; line-height: 1.45; color: var(--lp-dim); margin: 0 0 12px; text-wrap: balance; }
+  .lp-text.small { font-size: 15px; }
+  .lp-head .lp-text { color: var(--lp-ink); font-size: 18px; margin: 0; }
+  .lp-step { position: relative; }
+  .lp-num { display: none; }
+  body.at-login .lp-label { position: relative; display: block; font: 600 13px/1 var(--lp-font); letter-spacing: .26em; text-transform: uppercase; color: var(--lp-cyan); margin: 0 0 12px; }
+  body.at-login .lp-label::after { content: ""; position: absolute; right: -27px; top: 50%; width: 14px; height: 1px; background: var(--lp-cyan); }   /* tick on the rail */
+  body.at-login #alias { width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 6px 0 8px; font: 400 28px/1.1 var(--lp-font); text-align: right; color: #fff;
+    background: transparent; border: 0; border-bottom: 2px solid rgba(233,239,246,.28); border-radius: 0; }
+  body.at-login #alias::placeholder { color: rgba(233,239,246,.3); }
+  body.at-login #alias:focus { outline: 0; border-bottom-color: var(--lp-cyan); }
+  .lp-btn { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 14px 18px 13px; border: 0; border-radius: 0; clip-path: var(--lp-cut);
+    background: rgba(94,200,239,.13); color: #dff4fc; font: 600 15px/1 var(--lp-font); letter-spacing: .16em; text-transform: uppercase; text-align: center; cursor: pointer;
+    transition: background .2s, color .2s; }
+  .lp-btn:hover { background: rgba(94,200,239,.26); color: #fff; }
+  .lp-primary, body.needs-ipa #ipaPickLabel { background: var(--lp-cyan); color: #02121b; font-size: 18px; font-weight: 700; padding: 17px 18px 16px; letter-spacing: .2em; }
+  .lp-primary:hover, body.needs-ipa #ipaPickLabel:hover { background: #93ddf7; color: #02121b; }
+  .lp-btn:disabled { opacity: .4; cursor: default; }
   body.at-login #ipaPick { margin: 0; }
-  body.at-login .lp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  body.at-login .lp-text, body.at-login #speciesbox p { text-wrap: balance; }
-  body.at-login #alias { width: 100%; box-sizing: border-box; margin-bottom: 8px; }
-  body.at-login .err:empty { min-height: 0; margin: 0; }
-  body.at-login #loginbtn { margin-top: 6px; }
-  body.at-login #speciesbox { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-  body.at-login #speciesbox > p { grid-column: 1 / -1; margin: 0; }
-  body.at-login #speciesbox button { margin: 0 !important; width: 100%; }
-  @media (max-width: 760px) { body.at-login #loginpanel { padding: 84px 22px 32px; text-align: left; background: rgba(0,0,0,.55); } .lp-row { justify-content: flex-start; } .lp-title { font-size: 40px; } body.at-login #alias { text-align: left; } }
+  body.at-login .lp-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  body.at-login #loginbtn { margin-top: 8px; }
+  .lp-bar { height: 3px; background: rgba(233,239,246,.14); margin: 2px 0 16px; }
+  .lp-bar i { display: block; height: 100%; width: 0; background: var(--lp-cyan); box-shadow: 0 0 10px rgba(94,200,239,.7); transition: width .6s ease-out; }
+  body.at-login .err { font-size: 15px; color: #ff8f7d; margin: 0; }
+  body.at-login .err:empty { min-height: 0; }
+  body.at-login #speciesbox { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; color: var(--lp-ink); font-size: 16px; }
+  body.at-login #speciesbox > p { grid-column: 1 / -1; margin: 0 0 4px; text-wrap: balance; }
+  body.at-login #speciesbox label { display: inline; color: var(--lp-dim); font-size: 15px; margin: 0 0 0 14px !important; }
+  body.at-login #speciesbox button { margin: 0 !important; width: 100%; padding: 13px 10px 12px; border: 0; border-radius: 0; clip-path: var(--lp-cut); background: rgba(94,200,239,.13);
+    color: #dff4fc; font: 600 15px/1 var(--lp-font); letter-spacing: .14em; text-transform: uppercase; cursor: pointer; }
+  body.at-login #speciesbox button:hover { background: rgba(94,200,239,.26); }
+  body.needs-ipa #loginform, body.needs-ipa #loginSaves { display: none; }   /* onboarding: name, Play and saves unlock once the IPA is loaded */
+  body.needs-ipa #browserBox .lp-text { font-size: 18px; color: var(--lp-ink); }
+
+  /* fade-ins: the panel's parts one after another on load; a part shown later (unlocked, species choice) fades in when it appears */
+  @keyframes lpfade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+  body.at-login #loginpanel > *, body.at-login #speciesbox { animation: lpfade .9s ease-out both; }
+  body.at-login #loginpanel > :nth-child(2) { animation-delay: .15s; } body.at-login #loginpanel > :nth-child(3) { animation-delay: .3s; }
+  body.at-login #loginpanel > :nth-child(4) { animation-delay: .45s; }
+  body.at-login .err:not(:empty) { animation: lpfade .45s ease-out both; }
+  @media (prefers-reduced-motion: reduce) { body.at-login #loginpanel > *, body.at-login #speciesbox, body.at-login .err { animation: none; } }
+  @media (max-width: 760px) { body.at-login #loginpanel { margin: 0; padding: 84px 22px 32px; text-align: left; background: rgba(0,0,0,.6); border: 0; }
+    body.at-login .lp-label::after { display: none; } .lp-title { font-size: 42px; } body.at-login #alias { text-align: left; } }
 </style>
 </head>
 <body class="at-login">

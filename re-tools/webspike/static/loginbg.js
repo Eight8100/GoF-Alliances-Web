@@ -9,6 +9,10 @@
     const box = document.getElementById("loginbg"); if (!box) return;
     if (window.GoFAArt) await GoFAArt.ready;
     if (window.GoFAServer) await GoFAServer.mode;   // browser version: no /art/ui/ fallback (that is the local relay's)
+    {   // the game's UI face (Klavika) for the start screen too: from the imported IPA, or the local relay's copy
+      const src = window.GoFAArt && GoFAArt.font ? GoFAArt.font : window.GoFAServer && GoFAServer.browser ? null : "url(/art/font/klavika.ttf)";
+      if (src) new FontFace("Klavika", src).load().then((f) => document.fonts.add(f)).catch(() => {});
+    }
     const srcs = [];
     for (const n of NAMES) {
       const u = (window.GoFAArt && GoFAArt.url(n)) || (window.GoFAServer && GoFAServer.browser ? null : "/art/ui/" + n);
