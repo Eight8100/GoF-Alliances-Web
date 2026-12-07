@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import sys
+import time
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 STATIC = os.path.join(ROOT, "re-tools", "webspike", "static")
@@ -56,8 +57,13 @@ def main():
         t2 = pat.sub(lambda m: m.group(1) + m.group(2) + "?v=" + v + m.group(1), t)
         if t2 != t:
             open(p, "w", encoding="utf-8").write(t2)
+    # release label: the build date (vYY.MM.DD, UTC; GOFA_VERSION overrides it, e.g. v26.12.07b for a second release that day)
+    rel = os.environ.get("GOFA_VERSION") or time.strftime("v%y.%m.%d", time.gmtime())
+    p = os.path.join(out, "index.html")
+    t = open(p, encoding="utf-8").read()
+    open(p, "w", encoding="utf-8").write(t.replace('<div class="lp-ver" id="lpVer"></div>', f'<div class="lp-ver" id="lpVer">Beta \u00b7 {rel}</div>'))
     open(os.path.join(out, ".nojekyll"), "w").close()   # serve every file as it is
-    print(f"built {out}: page + {len(files)} server files (version {h.hexdigest()[:12]}, scripts ?v={v})")
+    print(f"built {out} ({rel}): page + {len(files)} server files (version {h.hexdigest()[:12]}, scripts ?v={v})")
     return 0
 
 
