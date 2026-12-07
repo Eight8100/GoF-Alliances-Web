@@ -142,7 +142,7 @@
   body.at-login #alias::placeholder { color: rgba(255,255,255,.3); }
   body.at-login #alias:focus { outline: 0; border-left-color: var(--lp-cyan); background: linear-gradient(90deg, rgba(1,30,50,.85), rgba(1,30,50,.4)); }
   body.at-login #ipaPick { margin-top: 4px; margin-bottom: 0; }
-  body.at-login .lp-row { display: flex; flex-wrap: wrap; gap: 10px; }
+  body.at-login .lp-row { display: flex; flex-wrap: wrap; gap: 6px 34px; }
   .lp-bar { height: 10px; background: rgba(0,10,18,.6); margin-bottom: 14px; padding: 0; }
   .lp-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--lp-green) 0 26px, transparent 26px 30px); transition: width .6s ease-out; }
   body.at-login .err { font-size: 17px; color: #ff7a66; margin: 0 24px; }
@@ -193,7 +193,7 @@
         <div class="lp-label" id="ipaLabel">Get started</div>
         <p class="lp-text" id="ipaState">Loading ...</p>
         <div id="ipaBar" class="lp-bar" hidden><i></i></div>
-        <p id="ipaPick" hidden><label class="lp-act lp-flat" id="ipaPickLabel"><span id="ipaPickText">Choose game file (.ipa)</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
+        <p id="ipaPick" hidden><label class="lp-act" id="ipaPickLabel"><span class="lp-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5V18a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1V9a1 1 0 0 0-1-1h-8l-2-2.5H4a1 1 0 0 0-1 1z"/></svg></span><span id="ipaPickText">Choose game file (.ipa)</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
       </div>
       <form id="loginform" class="lp-step">
         <label class="lp-label" for="alias"><span class="lp-num">2 · </span>Commander name</label>
@@ -204,7 +204,7 @@
       <div id="loginSaves" class="lp-step" hidden>
         <div class="lp-label">Your progress</div>
         <p class="lp-text small">Saved automatically on this device. Export a copy to keep it safe.</p>
-        <div class="lp-row"><button type="button" class="lp-act lp-flat" id="saveExport2"><span>Export save</span></button><label class="lp-act lp-flat"><span>Import save</span><input type="file" id="saveImport2" accept=".zip" hidden></label></div>
+        <div class="lp-row"><button type="button" class="lp-act" id="saveExport2"><span class="lp-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span>Export save</span></button><label class="lp-act"><span class="lp-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg></span><span>Import save</span><input type="file" id="saveImport2" accept=".zip" hidden></label></div>
       </div>
     </div>
     <div class="lp-foot"><button class="lp-act" id="loginbtn" type="submit" form="loginform"><span>Play</span><span class="lp-orb go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button></div>
