@@ -103,7 +103,7 @@
     background: radial-gradient(ellipse 90% 55% at 30% 0%, rgba(26,120,180,.55), transparent 70%), linear-gradient(180deg, #0b4a72 0%, #06314e 45%, #03223a 100%);
     box-shadow: inset 0 0 0 5px #041a2a, inset 0 0 0 6.5px var(--lp-cyan), 0 18px 60px rgba(0,0,0,.7); padding: 6px; }
   /* header bar */
-  .lp-dhead { position: relative; display: flex; align-items: center; gap: 22px; height: 78px; padding: 0 26px 0 18px; }
+  .lp-dhead { position: relative; display: flex; align-items: center; gap: 22px; height: 78px; padding: 0 26px 0 24px; }
   .lp-dhead::before { content: ""; position: absolute; left: 8px; right: 56px; bottom: 0; height: 1.5px; background: var(--lp-cyan); box-shadow: 0 0 6px rgba(1,212,253,.5); }
   .lp-dhead::after { content: ""; position: absolute; right: 56px; bottom: 0; width: 52px; height: 1.5px; background: var(--lp-cyan); transform: rotate(-45deg); transform-origin: 0 50%; box-shadow: 0 0 6px rgba(1,212,253,.5); }
   .lp-dhead .lp-hatch { position: absolute; left: 8px; width: 46%; bottom: 2px; height: 16px; background: var(--lp-hatch); -webkit-mask-image: linear-gradient(90deg, #000 40%, transparent); mask-image: linear-gradient(90deg, #000 40%, transparent); }
@@ -114,7 +114,6 @@
   .lp-orb { position: relative; flex: none; display: inline-grid; place-items: center; width: 46px; height: 46px; border-radius: 50%; background: #0a1824; color: #fff;
     box-shadow: inset 0 0 0 3px #0a1824, inset 0 0 0 5.5px #eef3f6, 0 0 0 4px rgba(4,24,38,.9), 0 0 0 5.5px rgba(1,212,253,.55), 0 0 14px 4px rgba(1,212,253,.25); }
   .lp-orb svg { width: 22px; height: 22px; }
-  .lp-info { font: italic 700 24px/1 Georgia, serif; font-style: normal; }
   .lp-orb.go { width: 54px; height: 54px; background: #f4f7f9; color: #041622; box-shadow: 0 0 0 4px #082337, 0 0 0 7.5px var(--lp-cyan), 0 0 18px 7px rgba(1,212,253,.35); }
   .lp-orb.go svg { width: 28px; height: 28px; }
   .lp-act { display: inline-flex; align-items: center; gap: 16px; margin: 0; padding: 8px 6px; border: 0; background: none; color: #fff; cursor: pointer;
@@ -143,7 +142,7 @@
   body.at-login #alias::placeholder { color: rgba(255,255,255,.3); }
   body.at-login #alias:focus { outline: 0; border-left-color: var(--lp-cyan); background: linear-gradient(90deg, rgba(1,30,50,.85), rgba(1,30,50,.4)); }
   body.at-login #ipaPick { margin-top: 4px; margin-bottom: 0; }
-  body.at-login .lp-row { display: flex; flex-wrap: wrap; gap: 6px 34px; }
+  body.at-login .lp-row { display: flex; flex-wrap: wrap; gap: 10px; }
   .lp-bar { height: 10px; background: rgba(0,10,18,.6); margin-bottom: 14px; padding: 0; }
   .lp-bar i { display: block; height: 100%; width: 0; background: repeating-linear-gradient(90deg, var(--lp-green) 0 26px, transparent 26px 30px); transition: width .6s ease-out; }
   body.at-login .err { font-size: 17px; color: #ff7a66; margin: 0 24px; }
@@ -156,7 +155,9 @@
   body.at-login #speciesbox button:hover { background: var(--lp-hatch), rgba(1,90,140,.6); }
   body.at-login #speciesbox button:last-child { border-bottom-color: transparent; color: var(--lp-dim); }
   /* footer bar */
-  .lp-foot { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 84px; padding: 4px 22px 4px 24px; border-top: 1.5px solid var(--lp-cyan); }
+  .lp-foot { position: relative; display: flex; align-items: center; justify-content: flex-end; gap: 16px; min-height: 84px; padding: 4px 22px 4px 24px; border-top: 1.5px solid var(--lp-cyan); }
+  .lp-flat { padding: 12px 22px 10px; font-size: 19px; background: var(--lp-hatch), linear-gradient(90deg, rgba(1,24,40,.8), rgba(1,24,40,.4)); border-bottom: 1.5px solid var(--lp-cyan); }
+  .lp-flat:hover { filter: none; background: var(--lp-hatch), linear-gradient(90deg, rgba(1,80,125,.85), rgba(1,80,125,.45)); }
   .lp-foot-note { font-size: 14px; letter-spacing: .14em; text-transform: uppercase; color: var(--lp-sky); }
   body.needs-ipa #loginform, body.needs-ipa #loginSaves, body.needs-ipa .lp-foot { display: none; }   /* onboarding: name, Play and saves unlock once the IPA is loaded */
 
@@ -185,14 +186,14 @@
 <main>
   <section id="loginpanel">
    <div class="lp-box">
-    <div class="lp-dhead"><span class="lp-hatch"></span><span class="lp-orb lp-info" aria-hidden="true">i</span><h2 class="lp-title">GofA: Revival</h2><span class="lp-beta">BETA<span class="lp-ver" id="lpVer"></span></span></div>
+    <div class="lp-dhead"><span class="lp-hatch"></span><h2 class="lp-title">GofA: Revival</h2><span class="lp-beta">BETA<span class="lp-ver" id="lpVer"></span></span></div>
     <div class="lp-body">
       <p class="lp-text lp-lead" id="loginhint"></p>
       <div id="browserBox" class="lp-step" hidden>
         <div class="lp-label" id="ipaLabel">Get started</div>
         <p class="lp-text" id="ipaState">Loading ...</p>
         <div id="ipaBar" class="lp-bar" hidden><i></i></div>
-        <p id="ipaPick" hidden><label class="lp-act" id="ipaPickLabel"><span class="lp-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span id="ipaPickText">Choose game file (.ipa)</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
+        <p id="ipaPick" hidden><label class="lp-act lp-flat" id="ipaPickLabel"><span id="ipaPickText">Choose game file (.ipa)</span><input type="file" id="ipaFile" accept=".ipa,.zip" hidden></label></p>
       </div>
       <form id="loginform" class="lp-step">
         <label class="lp-label" for="alias"><span class="lp-num">2 · </span>Commander name</label>
@@ -203,10 +204,10 @@
       <div id="loginSaves" class="lp-step" hidden>
         <div class="lp-label">Your progress</div>
         <p class="lp-text small">Saved automatically on this device. Export a copy to keep it safe.</p>
-        <div class="lp-row"><button type="button" class="lp-act" id="saveExport2"><span class="lp-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"/></svg></span><span>Export save</span></button><label class="lp-act"><span class="lp-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V5M7 10l5-5 5 5M5 20h14"/></svg></span><span>Import save</span><input type="file" id="saveImport2" accept=".zip" hidden></label></div>
+        <div class="lp-row"><button type="button" class="lp-act lp-flat" id="saveExport2"><span>Export save</span></button><label class="lp-act lp-flat"><span>Import save</span><input type="file" id="saveImport2" accept=".zip" hidden></label></div>
       </div>
     </div>
-    <div class="lp-foot"><span class="lp-foot-note">Galaxy on Fire: Alliances</span><button class="lp-act" id="loginbtn" type="submit" form="loginform"><span>Play</span><span class="lp-orb go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button></div>
+    <div class="lp-foot"><button class="lp-act" id="loginbtn" type="submit" form="loginform"><span>Play</span><span class="lp-orb go" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span></button></div>
    </div>
   </section>
   <div id="game" hidden>
