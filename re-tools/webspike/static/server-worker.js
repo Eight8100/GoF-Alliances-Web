@@ -17,6 +17,7 @@ const hasData = () => ["1931642559.map", "1931642560.map", "base_loc", "loca_en.
 const PY_SETUP = `
 import io, json, os, runpy, shutil, sys, zipfile
 os.environ["GOFA_NO_CAPTURES"] = "1"
+os.environ["GOFA_SPECIES_SELECT"] = "1"   # a new commander picks a species, as in the game
 G, SAVE = "/gofa", "/gofa/save"
 for d in ("state", "backups", "data"):
     os.makedirs(f"{SAVE}/{d}", exist_ok=True)
@@ -57,6 +58,12 @@ def gofa_call(method, path, body):
     import server
     st, h, b = server.call(method, path, body.to_bytes() if body is not None else b"")
     return st, json.dumps(h), b
+
+def gofa_reset():
+    """Testing only (menu): every commander and backup goes; the data built from the game file stays."""
+    for d in ("state", "backups"):
+        shutil.rmtree(f"{SAVE}/{d}", ignore_errors=True)
+        os.makedirs(f"{SAVE}/{d}")
 
 def gofa_export():
     buf = io.BytesIO()
@@ -142,6 +149,10 @@ async function handle(m) {
     for (const n of FS.readdir(SAVE + "/data")) if (n !== "." && n !== "..") FS.unlink(SAVE + "/data/" + n);
     await sync(false);
     return { removed: true };
+  }
+  if (m.op === "reset") {
+    frozen = true;   // the running server must not write the old state back
+    py.globals.get("gofa_reset")(); await sync(false); return { reset: true };
   }
   if (m.op === "export") { const p = py.globals.get("gofa_export")(), b = p.toJs(); p.destroy(); return { bytes: b }; }
   if (m.op === "importSave") {

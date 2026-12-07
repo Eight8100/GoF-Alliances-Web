@@ -44,6 +44,7 @@
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   };
   S.forgetData = () => ask({ op: "forgetData" });
+  S.resetSave = () => ask({ op: "reset" });   // testing only: every saved commander goes
   S.importSave = async (file) => ask({ op: "importSave", bytes: new Uint8Array(await file.arrayBuffer()) });
 
   // the page part: shown only in the browser version (index.html #browserBox, #saveBtns)

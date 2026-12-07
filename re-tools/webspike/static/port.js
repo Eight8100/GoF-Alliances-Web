@@ -26,7 +26,7 @@
     // the game's tap feedback (Random2.MP4): the lit state shows for MOTION.press ms, then the action runs
     const i = image(base + "_0", cx - w / 2, cy - h / 2, { click: click && ((ev) => { i.src = art(base + "_1"); setTimeout(() => { if (!i.matches(":hover")) i.src = art(base + "_0"); click(ev); }, MOTION.press); }), parent });
     const hi = new Image(); hi.src = art(base + "_1");
-    i.title = title || "";
+    i.title = title || ""; i.dataset.hint = base.replace(/^button_/, "");   // start.js points the tutorial arrow at these
     i.onpointerenter = () => (i.src = art(base + "_1")); i.onpointerleave = () => (i.src = art(base + "_0"));
     return i;
   }
@@ -743,6 +743,26 @@
      Opened by the second portrait under the commander's. ---- */
   const tutText = (id) => (window.GoFAHelp && window.GoFAHelp.tutorial(id)) || ["Mission " + id, "", ""];   // [name, text, requirement]
   let tut = null;
+  const hintsOn = () => localStorage.getItem("gofa.hints") !== "0";
+  const busyJobs = (x) => (Array.isArray(x) ? x.length > 0 : x instanceof Map ? x.size > 0 : !!x);
+  const building = (t) => (pl) => pl.builds.some((b) => b.type === t);
+  const HINT_WAIT = { 2: building(3), 3: building(1), 4: building(3), 5: building(2), 16: building(8), 19: building(6), 26: building(7), 29: building(10),
+    6: (pl) => busyJobs(pl.carrierJobs), 8: (pl) => busyJobs(pl.shipJobs), 17: (pl) => busyJobs(pl.droneJobs), 20: (pl) => busyJobs(pl.troopJobs), 28: (pl) => busyJobs(pl.research) };
+  function startHints(id) {   // the arrows of the running mission (start.js); they rest while its order runs and end when it is done
+    const H = window.GoFAStart; if (!H) return;
+    if (!hintsOn()) return H.hints.stop();
+    const a = A();
+    H.hints.start(id, { stage, paused: () => !!tut,
+      waiting: (m) => { const pl = a.S.planets.get(a.S.selected); return !!(pl && HINT_WAIT[m] && HINT_WAIT[m](pl)); },
+      done: (m) => fetch("/debug/quote?planet=" + a.S.order[0] + "&tutorial=1&player=" + a.me16()).then((r) => (r.ok ? r.json() : [])).then((j) => j.some((x) => x.id === m && (x.done || x.claimed))) });
+  }
+  let welcomed = false;
+  function welcomeNewCommander() {   // a new commander is met by the first tutorial mission
+    const a = A(), S = a.S; if (welcomed || !S.me || S.xp == null || !S.planets.get(S.selected)) return;
+    welcomed = true;
+    const key = "gofa.met." + a.me16(); if (S.xp > 0 || localStorage.getItem(key)) return;
+    localStorage.setItem(key, "1"); openTutorial();
+  }
   function openTutorial(mode) {
     if (tut) return;
     const a = A(), S = a.S, T = { textShadow: "none", lineHeight: "56px" };
@@ -787,11 +807,11 @@
       hline(ct, 25, 1141, 1944);
       pressButton("button_small_list", 131, 1229, 128, 128, () => pushPage(p, () => { tut.mode = "list"; draw(); }), "Mission list", ct); text("MISSION LIST", 232, 1201, 44, "#fff", T, ct);
       if (list.some((x) => x.done)) { const b = el("div", { position: "absolute", left: "70px", top: "1166px", width: "40px", height: "40px", borderRadius: "20px", background: "#7fe619", color: "#1c4a00", font: "bold 34px Klavika, system-ui, sans-serif", textAlign: "center", lineHeight: "40px" }, ct); b.textContent = "!"; }
-      if (!cur.done) {   // an open mission (frame Random_TutorialMission.PNG, 66 s): the HINTS checkbox in the middle and START (it closes the panel: the in-world hints are not built)
-        image(tut.hints === false ? "checkbox_0" : "checkbox_1", 995, 1165, { parent: ct, click: () => { tut.hints = tut.hints === false; draw(); } }).title = "Hints";
+      if (!cur.done) {   // an open mission (frame Random_TutorialMission.PNG, 66 s): the HINTS checkbox in the middle and START (closes the panel; with HINTS on the arrows lead the way)
+        image(hintsOn() ? "checkbox_1" : "checkbox_0", 995, 1165, { parent: ct, click: () => { localStorage.setItem("gofa.hints", hintsOn() ? "0" : "1"); draw(); } }).title = "Hints";
         text("\u2193", 1124, 1198, 52, "#2fc8f0", { ...T, textShadow: "none" }, ct); text("HINTS", 1172, 1201, 44, "#fff", T, ct);
         text("START", 0, 1201, 44, "#fff", { ...T, left: "auto", right: (p.w - 1773) + "px" }, ct);
-        pressButton("button_confirm", 1861, 1229, 156, 156, () => p.close(), "Start", ct);   // the 156 px confirm sprite, ring and disc as in Random_TutorialMission.PNG
+        pressButton("button_confirm", 1861, 1229, 156, 156, () => { p.close(); startHints(cur.id); }, "Start", ct);   // the 156 px confirm sprite, ring and disc as in Random_TutorialMission.PNG
       } else {
         const lab = text("GET REWARD", 0, 1201, 44, "#fff", { ...T, left: "auto", right: (p.w - 1761) + "px" }, ct);
         const rb = rewardButton(ct, 1861, 1229, true, async () => {   // Random.MP4 63.7-64.1 s: greyed with the spinner while the server answers, then a hard cut to the next mission and the credits count up
@@ -1155,7 +1175,7 @@
       image("tab_corner" + k, x - l, top, { parent }); const rc = image("tab_corner" + k, x + w - r, top, { parent }); rc.style.transform = "scaleX(-1)";
       strip(parent, "tab_mid" + k, x - l + 36, top, (x + w - r) - (x - l + 36), 100);
       text(lab, x, top + 21, 40, "#000", { width: w + "px", textAlign: "center", lineHeight: "52px", textShadow: "none" }, parent);
-      const hit = el("div", { position: "absolute", left: x + "px", top: top + "px", width: w + "px", height: "100px", cursor: "pointer" }, parent); hit.onclick = () => pick(i);
+      const hit = el("div", { position: "absolute", left: x + "px", top: top + "px", width: w + "px", height: "100px", cursor: "pointer" }, parent); hit.onclick = () => pick(i); hit.dataset.hint = "tab:" + lab;
       x += w + g;
     });
   }
@@ -1201,7 +1221,7 @@
         const infoBtn = pressButton("button_small_info", 560.5, 372.5, 128, 128, () => helpDialog("struct", cur.type, name, levelSubs(cur.type, nxt)), "Information", B);
         text("UPGRADE", 0, 347, 38, "#fff", { ...TS, left: "auto", right: "218.5px" }, B);
         const can = q && !bld && lvl < 20 && !short.some(Boolean);
-        const ub = pressButton("button_upgrade", 1172, 370, 156, 156, async () => { if (!can) return; try { await A().buildOrUpgrade(pl.id, cur.type, cur.slot, nxt); sp.sig = ""; } catch (e) { A().log(e.message, true); } }, can ? "Upgrade to level " + nxt : bld ? "Upgrade in progress" : short.some(Boolean) ? "Not enough resources" : "", B);
+        const ub = pressButton("button_upgrade", 1172, 370, 156, 156, async () => { if (!can) return; try { await A().buildOrUpgrade(pl.id, cur.type, cur.slot, nxt); sp.sig = ""; } catch (e) { A().log(e.message, true); } }, can ? "Upgrade to level " + nxt : bld ? "Upgrade in progress" : short.some(Boolean) ? "Not enough resources" : "", B); ub.dataset.hint = "up:" + cur.type;
         if (!can) { ub.style.opacity = ".45"; ub.style.cursor = "default"; ub.onpointerenter = ub.onpointerleave = null; }
         // cost row
         image("list_bg_bar2", 35, 503, { parent: B });
@@ -1260,7 +1280,7 @@
       text(String(count(t)), 291 - 17, R + 57, 44, "#fff", T, I);
       const bd = image(badge, 0, 0, { parent: I }); bd.onload = () => { bd.style.left = 427 - 17 - bd.naturalWidth / 2 + "px"; bd.style.top = R + 84 - bd.naturalHeight / 2 + "px"; };
       text(name, 516 - 17, R + 36, 40, ok ? "#fff" : "#7e96a6", { ...T, letterSpacing: "2px" }, I); text(desc, 516 - 17, R + 79, 44, "#fff", T, I);
-      pressButton("button_next", 1174 - 17, R + 84, 156, 156, open, "Order", I);
+      pressButton("button_next", 1174 - 17, R + 84, 156, 156, open, "Order", I).dataset.hint = "unit:" + kind;
       image("line-blue_corner_list", 7, R + 171 - 100, { parent: I }); hline(I, 39, R + 171, 1206);
       const hit = el("div", { position: "absolute", left: "0px", top: R + "px", width: "1060px", height: "171px", cursor: "pointer" }, I); hit.onclick = open;
     });
@@ -1327,14 +1347,14 @@
       hline(B, 35, 171, 1229);
       const sk = scrollKeep(sl, B, 17, 172, 1245, 1180, 1247), I = sk.I, dx = 17;   // the rows scroll: 12 slots do not fit
       const used = new Set([...pl.structures.map((x) => x.slot), ...pl.builds.map((b) => b.slot)]), left = Math.max(0, 12 - used.size);
-      row(I, 0, dx, { ring: "new", name: "NEW STRUCTURE", nameColor: "#f5ee4a", sub: left + " SLOT" + (left === 1 ? "" : "S") + " LEFT", subColor: "#f5ee4a", buttons: (y) => pressButton("button_structure_construct", 1174 - dx, y, 156, 156, () => { p.close(); openBuildList(pl.id); }, "New structure", I) });
+      row(I, 0, dx, { ring: "new", name: "NEW STRUCTURE", nameColor: "#f5ee4a", sub: left + " SLOT" + (left === 1 ? "" : "S") + " LEFT", subColor: "#f5ee4a", buttons: (y) => { pressButton("button_structure_construct", 1174 - dx, y, 156, 156, () => { p.close(); openBuildList(pl.id); }, "New structure", I).dataset.hint = "new"; } });
       list.forEach((st, i) => {
         const bld = pl.builds.find((b) => b.slot === st.slot), q = structQ(pl, st.type, st.level + 1);
         const short = q ? [1, 2, 3].some((t, k) => A().curAmount(pl, t) < q.cost[k]) : true, can = !!q && !bld && !short && st.level < 20;
         row(I, (i + 1) * 172, dx, { ring: st.type, name: (A().STRUCT[st.type] || "Structure " + st.type).toUpperCase(), sub: "LEVEL " + st.level + (bld ? " → " + bld.level : ""),
           buttons: (y) => {
-            if (bld) speedUp(I, 982 - dx, y, bld); else { const ub = pressButton("button_upgrade", 982 - dx, y, 156, 156, async () => { if (!can) return; try { await A().buildOrUpgrade(pl.id, st.type, st.slot, st.level + 1); sl.sig = ""; } catch (e) { A().log(e.message, true); } }, can ? "Upgrade to level " + (st.level + 1) : "Cannot upgrade", I); if (!can) dimmed(ub); }
-            pressButton("button_next", 1174 - dx, y, 156, 156, () => { p.close(); openStructure(st.type, st.slot); }, "Open", I);
+            if (bld) speedUp(I, 982 - dx, y, bld); else { const ub = pressButton("button_upgrade", 982 - dx, y, 156, 156, async () => { if (!can) return; try { await A().buildOrUpgrade(pl.id, st.type, st.slot, st.level + 1); sl.sig = ""; } catch (e) { A().log(e.message, true); } }, can ? "Upgrade to level " + (st.level + 1) : "Cannot upgrade", I); ub.dataset.hint = "up:" + st.type; if (!can) dimmed(ub); }
+            pressButton("button_next", 1174 - dx, y, 156, 156, () => { p.close(); openStructure(st.type, st.slot); }, "Open", I).dataset.hint = "struct:" + st.type;
           } });
       });
       sk.done((list.length + 1) * 172 + 10);
@@ -1411,7 +1431,7 @@
       types.forEach((t, i) => {
         const q = qs[i], short = q ? shortOf(a, pl, q.cost) : ["?"], can = !!q && free >= 0 && !short.length, top = i * 172;
         row(I, top, dx, { ring: t, info: ["struct", t, null, levelSubs(t, 1)], name: (a.STRUCT[t] || "Structure " + t).toUpperCase(), sub: free < 0 ? "NO FREE SLOT" : q ? costLine(q) + (short.length ? " — NOT ENOUGH " + short.join(", ").toUpperCase() : "") : "…", subColor: free < 0 || short.length ? "#ff7a66" : "#27d0f0",
-          buttons: (y) => { const b = pressButton("button_structure_construct", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.buildOrUpgrade(pl.id, t, free, 1); } catch (e) { a.log(e.message, true); return; } p.close(); openStructureList(); }, can ? "Build " + (a.STRUCT[t] || "") : (free < 0 ? "No free slot" : "Not enough resources") + ": " + (a.STRUCT[t] || ""), I); if (!can) dimmed(b); } });
+          buttons: (y) => { const b = pressButton("button_structure_construct", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.buildOrUpgrade(pl.id, t, free, 1); } catch (e) { a.log(e.message, true); return; } p.close(); openStructureList(); }, can ? "Build " + (a.STRUCT[t] || "") : (free < 0 ? "No free slot" : "Not enough resources") + ": " + (a.STRUCT[t] || ""), I); b.dataset.hint = "build:" + t; if (!can) dimmed(b); } });
       });
       sk.done(types.length * 172 + 10);
     };
@@ -1437,7 +1457,7 @@
       let why = ""; if (q) { if (q.level > q.max_level) why = "MAXIMUM LEVEL"; else if (!used.has(id) && used.size >= q.slots) why = "ALL " + q.slots + " LABORATORY SLOTS IN USE"; else if (q.lab_level < q.lab_needed) why = "NEEDS LABORATORY LEVEL " + q.lab_needed; else if (q.item && !q.item_owned) why = "NEEDS A BLUEPRINT ITEM"; else { const s = shortOf(a, pl, q.cost); if (s.length) why = "NOT ENOUGH " + s.join(", ").toUpperCase(); } }
       const can = !!q && !why;
       row(I, i * 172, dx, { info: ["tech", id], name: t[0].toUpperCase() + (level ? "   LEVEL " + level : ""), sub: job ? "RESEARCHING LEVEL " + job.level + " · " + durTxt(job.end - a.nowSrv()) : why ? why : q ? "LEVEL " + q.level + ": " + costLine(q) : "…", subColor: why ? "#ff7a66" : "#27d0f0", dim: !job && !!why,
-        buttons: (y) => { if (job) { speedUp(I, 1174 - dx, y, job); return; } const b = pressButton("button_upgrade", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.orderResearch(lab.id, id, level + 1); } catch (e) { a.log(e.message, true); dialog("RESEARCH", "The server refused: " + (e.message || e)); } bumpAll(); }, can ? "Research" : why, I); if (!can) dimmed(b); } });
+        buttons: (y) => { if (job) { speedUp(I, 1174 - dx, y, job); return; } const b = pressButton("button_upgrade", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.orderResearch(lab.id, id, level + 1); } catch (e) { a.log(e.message, true); dialog("RESEARCH", "The server refused: " + (e.message || e)); } bumpAll(); }, can ? "Research" : why, I); b.dataset.hint = "research"; if (!can) dimmed(b); } });
     });
     sk.done(a.TECH_ORDER.length * 172 + 10);
   }
@@ -1450,13 +1470,13 @@
     row(I, top, dx, { info: ["res", 5], name: "SPY DRONES · " + fmt(drones), sub: (dq ? costLine(dq, n) : "…") + (dShort.length && dq ? " — NOT ENOUGH " + dShort.join(", ").toUpperCase() : ""), subColor: dShort.length && dq ? "#ff7a66" : "#27d0f0", barW: 640,
       buttons: (y) => {
         pressButton("button_minus", 770 - dx, y, 156, 156, () => { sp.qty = Math.max(1, sp.qty - 1); sp.sig = ""; sp.draw(); }, "Fewer", I); text(String(n), 868 - dx, y - 28, 44, "#fff", { ...RT, width: "100px", textAlign: "center" }, I); pressButton("button_plus", 1010 - dx, y, 156, 156, () => { sp.qty = Math.min(9999, sp.qty + 1); sp.sig = ""; sp.draw(); }, "More", I);
-        const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (dShort.length || !dq) return; try { await a.simpleOrder("order " + n + " spy drones", [[211, a.W.concat([a.W.v(1, sc.id), a.W.v(2, n)])]]); } catch (e) { dialog("SPY DRONES", "The server refused: " + (e.message || e)); } bumpAll(); }, "Build spy drones", I); if (dShort.length || !dq) dimmed(b); } });
+        const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (dShort.length || !dq) return; try { await a.simpleOrder("order " + n + " spy drones", [[211, a.W.concat([a.W.v(1, sc.id), a.W.v(2, n)])]]); } catch (e) { dialog("SPY DRONES", "The server refused: " + (e.message || e)); } bumpAll(); }, "Build spy drones", I); b.dataset.hint = "drones"; if (dShort.length || !dq) dimmed(b); } });
     top += 172;
     for (const j of pl.droneJobs) { row(I, top, dx, { inset: true, name: j.count + " SPY DRONES", sub: "READY IN " + durTxt(j.end - a.nowSrv()), buttons: (y) => speedUp(I, 1174 - dx, y, j) }); top += 172; }
     [[0, "QUICK SCAN"], [1, "DEEP SCAN"]].forEach(([range, name]) => {
       const q = cq("s:" + pl.id + ":" + range, () => a.quoteJson("planet=" + pl.id + "&scan=" + range)), why = q && drones < q.drones ? "NEEDS " + q.drones + " SPY DRONE" + (q.drones > 1 ? "S" : "") : "", can = !!q && !why;
       row(I, top, dx, { info: ["scan", range, name], name, sub: q ? q.drones + " DRONE" + (q.drones > 1 ? "S" : "") + " · " + durTxt(q.seconds) + (why ? " — " + why : "") : "…", subColor: why ? "#ff7a66" : "#27d0f0",
-        buttons: (y) => { const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.simpleOrder("start a " + name.toLowerCase(), [[204, a.W.concat([a.W.v(1, sc.id), a.W.v(2, range)])]]); } catch (e) { dialog(name, "The server refused: " + (e.message || e)); } bumpAll(); }, can ? "Start the scan" : why, I); if (!can) dimmed(b); } });
+        buttons: (y) => { const b = pressButton("button_confirm", 1174 - dx, y, 156, 156, async () => { if (!can) return; try { await a.simpleOrder("start a " + name.toLowerCase(), [[204, a.W.concat([a.W.v(1, sc.id), a.W.v(2, range)])]]); } catch (e) { dialog(name, "The server refused: " + (e.message || e)); } bumpAll(); }, can ? "Start the scan" : why, I); b.dataset.hint = "scan"; if (!can) dimmed(b); } });
       top += 172;
     });
     for (const j of pl.scans) {
@@ -2793,7 +2813,7 @@
     image("credits_icon", 1372, 36);
     text("0", 1566, 56, 34, "#e0b24a", { id: "pCredits" }).id = "pCredits";
     // commander portrait (top right)
-    { const pp = image("commander_menu_terran_1", 1818, 34, { click: () => openCommander() }); pp.id = "pPortrait"; pp.title = "Commander"; }   // switched to the player's species in update()
+    { const pp = image("commander_menu_terran_1", 1818, 34, { click: () => openCommander() }); pp.id = "pPortrait"; pp.title = "Commander"; pp.dataset.hint = "commander"; }   // switched to the player's species in update()
     { const p2 = image("commander_menu_terran_1", 1818, 262, { click: () => openTutorial() }); p2.id = "pPortrait2"; p2.title = "Tutorial missions"; }   // the second portrait under the commander's (frames: the advisor, opens TUTORIAL MISSIONS)
     { const ch = pressButton("button_menu_commander", 1837 + 86, 12 + 66, 172, 132, () => openCommander(), "Commander"); ch.id = "pRank"; ch.style.opacity = "0"; ch.style.pointerEvents = "none"; }   // shown instead of the portrait while a side panel is open (rankMode)
     xpBar(stage, XP_BAR_X, XP_BAR_Y);   // under the portrait, 98 px higher under the chevron
@@ -2809,9 +2829,9 @@
       text("", 244, y - 10, 36, "#ffffff").id = "pAmt" + i;
     });
     // side tabs, HQ label, clock
-    image("swiper_1", W - 119, 700); const wi = image("structurelist_icon_0", 1951, 763, { click: () => openStructureList() }); wi.title = "Structures"; wi.onpointerenter = () => (wi.src = art("structurelist_icon_1")); wi.onpointerleave = () => (wi.src = art("structurelist_icon_0"));
+    image("swiper_1", W - 119, 700); const wi = image("structurelist_icon_0", 1951, 763, { click: () => openStructureList() }); wi.title = "Structures"; wi.dataset.hint = "structures"; wi.onpointerenter = () => (wi.src = art("structurelist_icon_1")); wi.onpointerleave = () => (wi.src = art("structurelist_icon_0"));
     image("structure-label_0", 602 - 92, 1080 - 97, { click: () => openStructure(1) }).id = "pHqLabel"; image("structure-label_icon_hq", 602 - 42, 1080 - 50).id = "pHqIcon";
-    { const bl = image("button_systemview_big_0", 108 - 78, 1425 - 78, { click: () => pressThen(bl, "button_systemview_big", () => { if (sys) { sys.focusId = null; sys.pullBack = A().S.selected; } showView("system"); }) }); bl.title = "System view"; bl.onpointerenter = () => (bl.src = art("button_systemview_big_1")); bl.onpointerleave = () => (bl.src = art("button_systemview_big_0")); }
+    { const bl = image("button_systemview_big_0", 108 - 78, 1425 - 78, { click: () => pressThen(bl, "button_systemview_big", () => { if (sys) { sys.focusId = null; sys.pullBack = A().S.selected; } showView("system"); }) }); bl.title = "System view"; bl.dataset.hint = "system"; bl.onpointerenter = () => (bl.src = art("button_systemview_big_1")); bl.onpointerleave = () => (bl.src = art("button_systemview_big_0")); }
     stage = keep;
     clockIcon = image("server_clock_icon", 262, 1466); text("", 330, 1472, 34, "#ffffff").id = "pClock";
     // reference overlay for alignment work
@@ -2868,6 +2888,7 @@
 
   function update() {
     if (!ready) return;
+    if (!document.getElementById("port").hidden) welcomeNewCommander();   // not before the screen is built and shown
     const a = A(), S = a.S, p = S.planets.get(S.selected);
     const set = (id, t) => { const e = document.getElementById(id); if (e && e.textContent !== t) e.textContent = t; };
     if (S.credits == null) set("pCredits", ""); else creditsTo(S.credits);   // counts up after a reward (Random.MP4 64.07 s)
@@ -2908,10 +2929,12 @@
         .pm-item{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:8px 10px;border:0;background:none;color:#fff;cursor:pointer;text-align:left;
           font:400 17px/1 "Klavika","DIN Alternate",Bahnschrift,"Arial Narrow",sans-serif;letter-spacing:.04em;text-transform:uppercase}
         .pm-item .pm-orb{width:34px;height:34px}.pm-item .pm-orb svg{width:16px;height:16px}
+        .pm-test{color:#ffb347}.pm-test small{display:block;margin-top:3px;font-size:12px;letter-spacing:.08em}
+        .pm-test .pm-orb{color:#ffb347}
         .pm-sep{height:1.5px;margin:6px 10px;background:#01d4fd;opacity:.6}`;
       document.head.append(st);
     }
-    const ICON = { help: "M9 9a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1.1-1.3 2.1v.4M12 18.5v.1", menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
+    const ICON = { reset: "M5 12a7 7 0 1 0 2.1-5M5 4v5h5", help: "M9 9a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1.1-1.3 2.1v.4M12 18.5v.1", menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
     const orb = (k) => '<span class="pm-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[k] + '"/></svg></span>';
     const btn = el("button", null, root); btn.className = "pm-btn"; btn.innerHTML = orb("menu") + "<span>Menu</span>"; btn.title = "Menu";
     const menu = el("div", { display: "none" }, root); menu.className = "pm-menu";
@@ -2924,6 +2947,11 @@
     if (window.GoFAServer && window.GoFAServer.browser) {
       item("Export save", "up", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
       item("Import save", "down", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
+      sep();
+      item("Reset progress<small>Testing only</small>", "reset", () => confirmBox("RESET PROGRESS (TESTING ONLY)",
+        "A tool for testing the beta.\n\nIt deletes every commander saved in this browser and goes back to the start. Your game file stays loaded.\n\nUse Export save first if you want to keep anything.",
+        () => window.GoFAServer.resetSave().then(() => { Object.keys(localStorage).filter((k) => /^gofa\.(met\.|hints)/.test(k)).forEach((k) => localStorage.removeItem(k)); location.reload(); })
+          .catch((e) => alert("Reset failed: " + e.message)))).classList.add("pm-test");
       sep();
     }
     item("Log out", "out", () => location.reload());

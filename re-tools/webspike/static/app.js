@@ -101,19 +101,9 @@
   }
 
   let newFemale = false;   // the gender picked on the login card for a new commander (sent as portrait 2 = female, 1 = male; the server keeps it, /debug/quote?portrait=1)
-  function chooseSpecies(alias) {   // the login card asks: 1 Terran, 2 Vossk, 3 Nivelian (the game's species screen is not rebuilt); resolves 0 on cancel
-    return new Promise((done) => {
-      const box = document.createElement("div"); box.id = "speciesbox"; box.style.cssText = "margin:10px 0";
-      const q = document.createElement("p"); q.textContent = "New commander \u201c" + alias + "\u201d. Pick your species:"; box.append(q);
-      const gl = document.createElement("p"); gl.textContent = "";
-      [["m", "Male"], ["f", "Female"]].forEach(([v, t], i) => { const l = document.createElement("label"); l.style.marginRight = "12px"; const r = document.createElement("input"); r.type = "radio"; r.name = "gender"; r.value = v; r.checked = i === 0; l.append(r, " " + t); gl.append(l); }); box.append(gl);
-      const pick = (n) => { newFemale = box.querySelector("input[name=gender]:checked").value === "f"; box.remove(); done(n); };
-      [[1, "Terran"], [2, "Vossk"], [3, "Nivelian"], [0, "Cancel"]].forEach(([n, t]) => { const b = document.createElement("button"); b.type = "button"; b.textContent = t; b.style.marginRight = "8px"; b.onclick = () => pick(n); box.append(b); });
-      const old = document.getElementById("speciesbox"); if (old) old.remove();
-      document.getElementById("loginerr").after(box);
-    });
+  async function chooseSpecies() {   // the species screen (start.js): 1 Terran, 2 Vossk, 3 Nivelian, 0 = back
+    const r = await window.GoFAStart.chooseSpecies(); newFemale = r.female; return r.race;
   }
-
   async function login(alias) {
     const dev = localStorage.getItem("gofa.dev") || (() => { const d = crypto.randomUUID().toUpperCase(); localStorage.setItem("gofa.dev", d); return d; })();
     const info = W.concat([W.ld(1, dev), W.v(2, 1), W.ld(3, "Browser"), W.ld(4, "Web"), W.ld(5, "1")]);
@@ -123,8 +113,8 @@
     if (!got.find((e) => e.ext === 2005) && got.find((e) => e.ext === 92913)) {
       // unknown commander with species selection on: the game shows the species screen and creates the player with
       // 2700 {1 1, 2 {}, 3 language, 4 device id, 6 species 1-3, 7 portrait, 13 alias} (server.py handle_2700)
-      const race = await chooseSpecies(alias);
-      if (!race) throw new Error("unknown commander \u201c" + alias + "\u201d: no species chosen (log in as Pilot to use the existing save)");
+      const race = await chooseSpecies();
+      if (!race) throw new Error("Pick a species to start a new commander.");
       const create = W.concat([W.v(1, 1), W.ld(2, new Uint8Array(0)), W.ld(3, "en"), W.ld(4, dev), W.v(6, race), W.v(7, newFemale ? 2 : 1), W.ld(13, alias)]);
       got = await post(W.concat([W.f64(1, 0), W.f64(2, 0), W.ld(4, info), W.ld(10, W.ld(2700, create))]));
       log("new commander " + alias + " created (species " + race + ")");
