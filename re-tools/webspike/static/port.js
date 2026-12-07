@@ -2777,7 +2777,7 @@
         .pframe .pf-cut.r{left:auto;right:calc(var(--t) * -1)}
         .pframe .pf-num{right:calc(var(--t) * 2.4);top:calc(var(--t) * -1);height:var(--t);display:flex;align-items:center;padding:0 6px;
           font:500 calc(var(--t) * .62)/1 "Klavika","DIN Alternate",Bahnschrift,sans-serif;letter-spacing:.06em;color:rgba(20,30,40,.75);background:rgba(232,238,244,.55)}
-        .pframe .pf-beta{right:auto;left:calc(var(--t) * 2.4);font-weight:700;font-size:calc(var(--t) * .82);top:calc(var(--t) * -1.15);height:calc(var(--t) * 1.3);padding:0 9px;letter-spacing:.16em;color:rgba(10,20,30,.9)}`;
+        .pframe .pf-beta{right:auto;left:calc(var(--t) * 2.4);font-weight:700;font-size:calc(var(--t) * .7);letter-spacing:.14em;color:#08121b;background:rgba(240,244,248,.8)}`;
       document.head.append(st);
     }
     const i = (cls, css) => { const e = document.createElement("i"); e.className = cls; Object.assign(e.style, css || {}); f.append(e); return e; };
