@@ -61,7 +61,7 @@ def main():
     rel = os.environ.get("GOFA_VERSION") or time.strftime("v%y.%m.%d", time.gmtime())
     p = os.path.join(out, "index.html")
     t = open(p, encoding="utf-8").read()
-    open(p, "w", encoding="utf-8").write(t.replace('<div class="lp-ver" id="lpVer"></div>', f'<div class="lp-ver" id="lpVer">Beta \u00b7 {rel}</div>'))
+    open(p, "w", encoding="utf-8").write(t.replace('<span class="lp-ver" id="lpVer"></span>', f'<span class="lp-ver" id="lpVer">{rel}</span>'))
     open(os.path.join(out, ".nojekyll"), "w").close()   # serve every file as it is
     print(f"built {out} ({rel}): page + {len(files)} server files (version {h.hexdigest()[:12]}, scripts ?v={v})")
     return 0
