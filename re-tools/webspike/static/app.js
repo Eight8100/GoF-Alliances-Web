@@ -109,6 +109,7 @@
     const info = W.concat([W.ld(1, dev), W.v(2, 1), W.ld(3, "Browser"), W.ld(4, "Web"), W.ld(5, "1")]);
     const payload = W.concat([W.ld(1, "G:WEB-" + alias), W.v(2, 1), W.ld(3, "0".repeat(64)), W.ld(4, "en"), W.ld(5, dev),
       W.ld(6, "00000000-0000-0000-0000-000000000000"), W.ld(8, alias)]);
+    await window.GoFAStart.firstIntro();   // the game plays its intro on the very first start, before anything else
     let got = await post(W.concat([W.f64(1, 0), W.f64(2, 0), W.ld(4, info), W.ld(10, W.ld(2013, payload))]));
     if (!got.find((e) => e.ext === 2005) && got.find((e) => e.ext === 92913)) {
       // unknown commander with species selection on: the game shows the species screen and creates the player with

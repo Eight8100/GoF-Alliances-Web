@@ -65,7 +65,7 @@
       try {
         const s = await S.status(); clearTimeout(slow);
         st.textContent = s.imported ? "Game files loaded. You\u2019re ready to play." : "To play, load the game file (.ipa) from your own copy of Galaxy on Fire: Alliances 1.16.1. It stays on your device: nothing is uploaded.";
-        if (s.imported && window.GoFAArt) { await GoFAArt.ready; if (!GoFAArt.url("background_race_terran.jpg")) st.textContent = "Game files loaded. Load the game file again to add the background pictures."; }   // imported before the backgrounds were taken from the IPA
+        if (s.imported && window.GoFAArt) { await GoFAArt.ready; if (!GoFAArt.url("background_race_terran.jpg")) st.textContent = "Game files loaded. Load the game file again to add the background pictures."; else if (!GoFAArt.url("intro_movie.mp4")) st.textContent = "Game files loaded. Load the game file again to add the intro video."; }   // imported before the backgrounds were taken from the IPA
         $("ipaPick").hidden = false; if ($("ipaRemove")) $("ipaRemove").hidden = !s.imported;
         $("ipaPickText").textContent = s.imported ? "Load again" : "Choose game file (.ipa)";
         document.body.classList.toggle("needs-ipa", !s.imported); $("ipaLabel").textContent = s.imported ? "Game file" : "Get started";

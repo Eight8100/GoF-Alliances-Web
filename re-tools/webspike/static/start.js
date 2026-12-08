@@ -1,7 +1,8 @@
-/* The new player's start: the species choice (the game's SELECT YOUR COMMANDER AND SPECIES screen) and the tutorial's
-   in-world hints. Words come from the player's own copy (help.js), art from the imported game file. No recording shows
-   the species screen, so its layout is ours, built from the game's parts; the hints follow Random.MP4 69-81 s (a cyan
-   arrow over the next thing to tap, rings pulsing round it). */
+/* The new player's start: the intro movie, the species choice (SELECT YOUR COMMANDER AND SPECIES), the four welcome
+   slides and the tutorial's in-world hints. Words come from the player's own copy (help.js), videos and art from the
+   imported game file. The species screen's layout is a placeholder of ours until it is read off the final client (the
+   player guide's picture is the beta screen). The slides use the client's frame art and captions; their layout and
+   paging are our reconstruction. The hints follow Random.MP4 69-81 s (a cyan arrow, rings pulsing round it). */
 "use strict";
 (() => {
   const art = (n) => (window.GoFAArt && window.GoFAArt.url(n)) ||
@@ -38,7 +39,97 @@
       .th-ring:nth-child(2){animation-delay:.6s}.th-ring:nth-child(3){animation-delay:1.2s}
       .th-arrow{position:absolute;left:-30px;top:-142px;width:60px;height:66px;animation:th-bob .7s ease-in-out infinite alternate;filter:drop-shadow(0 0 8px rgba(1,212,253,.9))}
       @keyframes th-ring{from{transform:scale(.3);opacity:.95}to{transform:scale(1.35);opacity:0}}
-      @keyframes th-bob{from{transform:translateY(0)}to{transform:translateY(22px)}}`).id = "startCss";
+      @keyframes th-bob{from{transform:translateY(0)}to{transform:translateY(22px)}}
+      .in-screen{position:fixed;inset:0;z-index:1100;background:#000;display:flex;align-items:center;justify-content:center;
+        font-family:"Klavika","DIN Alternate",Bahnschrift,"Arial Narrow",sans-serif;letter-spacing:.03em}
+      .in-box{position:relative;width:min(100vw,177.78vh);aspect-ratio:16/9}
+      .in-box video{width:100%;height:100%;display:block}
+      .in-sub{position:absolute;left:6%;right:6%;bottom:6%;text-align:center;color:#fff;font-size:calc(var(--w,800px) * .026);line-height:1.3;text-shadow:0 0 6px #000,0 2px 3px #000}
+      .in-screen button{position:absolute;margin:0;border:2px solid rgba(238,243,246,.75);background:rgba(10,24,36,.65);color:#fff;font:inherit;cursor:pointer;opacity:1}
+      .in-screen button.in-skip{right:18px;top:18px;padding:9px 22px;border-radius:22px;font-size:16px}
+      .in-screen button.in-tap{width:86px;height:86px;border-radius:50%;font-size:30px}
+      .in-screen button[hidden]{display:none}
+      .ws-root{position:absolute;left:0;top:0;width:2048px;height:1536px;z-index:70;color:#fff}
+      .ws-bar{position:absolute;left:0;top:1176px;width:2048px;height:360px}
+      .ws-bar div{position:absolute}
+      .ws-left{left:0;top:0;width:120px;height:120px}.ws-top{left:120px;top:0;width:1624px;height:120px;background-size:4px 120px}
+      .ws-right{left:1744px;top:0;width:304px;height:120px}
+      .ws-fill{left:0;top:120px;width:2048px;height:240px;background:#000}
+      .ws-text{left:90px;top:56px;width:1640px;font-size:50px;line-height:1.25}
+      .ws-text p{margin:0 0 22px}
+      .ws-root img.ws-next{position:absolute;left:1856px;top:1306px;width:156px;height:156px;cursor:pointer}`).id = "startCss";
+  }
+
+  /* ---- intro: the logo sting, then the 73 s movie (1280 x 720) with the game's own timed subtitles and SKIP. The client
+     plays it on its first start (flag intro_played) and again from GAME SETTINGS, REPLAY INTRO. ---- */
+  const cues = (raw) => String(raw || "").split(/[|\n]/).map((part) => {   // "hh:mm:ss:ff fade hh:mm:ss:ff fade text", 30 frames a second (help.js turns the | into line breaks)
+    const m = /^\s*(\d+):(\d+):(\d+):(\d+)\s+(\d+)\s+(\d+):(\d+):(\d+):(\d+)\s+(\d+)\s+([\s\S]*?)\s*$/.exec(part);
+    if (!m) return null;
+    const at = (i) => +m[i] * 3600 + +m[i + 1] * 60 + +m[i + 2] + +m[i + 3] / 30;
+    return { from: at(1), fadeIn: +m[5] / 30, to: at(6), fadeOut: +m[10] / 30, text: m[11] };
+  }).filter(Boolean);
+  const hasIntro = () => !!(window.GoFAArt && window.GoFAArt.url("intro_movie.mp4"));
+  async function playIntro() {
+    if (window.GoFAArt) await window.GoFAArt.ready;
+    if (!hasIntro()) return;
+    if (window.GoFAHelp) await Promise.resolve(window.GoFAHelp.load()).catch(() => {});
+    style();
+    await new Promise((done) => {
+      const parts = [window.GoFAArt.url("intro_logo.mp4"), window.GoFAArt.url("intro_movie.mp4")].filter(Boolean);
+      const root = el("div", "in-screen", document.body); root.id = "introbox";
+      const box = el("div", "in-box", root), video = el("video", null, box), sub = el("div", "in-sub", box);
+      video.playsInline = true; video.preload = "auto";
+      const skip = el("button", "in-skip", root, say("CAPTION_UPPER_SKIP", "SKIP")); skip.type = "button";
+      const tap = el("button", "in-tap", root, "\u25B6"); tap.type = "button"; tap.title = "Play"; tap.hidden = true;
+      const list = cues(say("DESC_INTRO_SUBTITLES", ""));
+      let i = -1, over = false, frame = 0;
+      const finish = () => { if (over) return; over = true; cancelAnimationFrame(frame); video.pause(); video.removeAttribute("src"); root.remove(); removeEventListener("keydown", key); done(); };
+      const play = () => { tap.hidden = true; video.play().catch(() => { tap.hidden = false; }); };   // a browser may want a tap before it plays sound
+      const next = () => { if (++i >= parts.length) return finish(); video.src = parts[i]; play(); };
+      const key = (e) => { if (e.key === "Escape") finish(); };
+      const draw = () => {
+        const t = video.currentTime, c = i === parts.length - 1 && list.find((q) => t >= q.from && t < q.to);
+        sub.textContent = c ? c.text : "";
+        if (c) sub.style.opacity = Math.max(0, Math.min(1, (t - c.from) / (c.fadeIn || 0.01), (c.to - t) / (c.fadeOut || 0.01)));
+        box.style.setProperty("--w", box.clientWidth + "px");
+        frame = requestAnimationFrame(draw);
+      };
+      video.onended = next; video.onerror = next; skip.onclick = finish; tap.onclick = play; addEventListener("keydown", key);
+      next(); draw();
+    });
+  }
+  async function firstIntro() {   // once per browser; Reset progress (testing) brings it back
+    if (window.GoFAArt) await window.GoFAArt.ready;
+    if (!hasIntro() || localStorage.getItem("gofa.intro")) return;
+    await playIntro(); localStorage.setItem("gofa.intro", "1");
+  }
+
+  /* ---- welcome slides: four captions in the game's bottom frame (welcome_frame_*) over the running game, in the order the
+     client keeps them (1, 3, 2, 4). Drawn in the 2048 x 1536 stage. ---- */
+  const SLIDES = [1, 3, 2, 4].map((n) => "CAPTION_WELCOME_SLIDE_" + n);
+  async function welcome(stage) {
+    if (window.GoFAHelp) await Promise.resolve(window.GoFAHelp.load()).catch(() => {});
+    const texts = SLIDES.map((k) => say(k, "")).filter(Boolean);
+    if (!texts.length || !art("welcome_frame_left_corner")) return;
+    style();
+    await new Promise((done) => {
+      const root = el("div", "ws-root", stage); root.id = "welcomebox";
+      const bar = el("div", "ws-bar", root);
+      const piece = (cls, name) => { const d = el("div", cls, bar); d.style.backgroundImage = `url("${art(name)}")`; };
+      piece("ws-left", "welcome_frame_left_corner"); piece("ws-top", "welcome_frame_mid_top"); piece("ws-right", "welcome_frame_right_corner");
+      el("div", "ws-fill", bar);
+      const words = el("div", "ws-text", bar);
+      const nb = el("img", "ws-next", root); nb.alt = "Next"; nb.src = art("button_next-round_0");
+      nb.onpointerenter = () => (nb.src = art("button_next-round_1")); nb.onpointerleave = () => (nb.src = art("button_next-round_0"));
+      let i = 0;
+      const show = () => {
+        words.textContent = "";
+        texts[i].split(/[|\n]/).filter((line) => line.trim()).forEach((line) => el("p", null, words, line.trim()));
+        words.animate([{ opacity: 0, transform: "translateX(60px)" }, { opacity: 1, transform: "none" }], { duration: 350, easing: "ease-out" });
+      };
+      nb.onclick = () => { if (++i < texts.length) return show(); root.remove(); done(); };
+      show();
+    });
   }
 
   /* ---- species: Terran / Vossk / Nivelian (the only three offered) with their specialty and a male or female commander ---- */
@@ -131,5 +222,5 @@
     tick();
   }
 
-  window.GoFAStart = { chooseSpecies, hints: { start, stop, get mission() { return cur && cur.id; } } };
+  window.GoFAStart = { chooseSpecies, playIntro, firstIntro, hasIntro, welcome, hints: { start, stop, get mission() { return cur && cur.id; } } };
 })();

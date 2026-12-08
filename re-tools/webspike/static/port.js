@@ -757,11 +757,12 @@
       done: (m) => fetch("/debug/quote?planet=" + a.S.order[0] + "&tutorial=1&player=" + a.me16()).then((r) => (r.ok ? r.json() : [])).then((j) => j.some((x) => x.id === m && (x.done || x.claimed))) });
   }
   let welcomed = false;
-  function welcomeNewCommander() {   // a new commander is met by the first tutorial mission
+  function welcomeNewCommander() {   // a new commander gets the welcome slides, then the first tutorial mission
     const a = A(), S = a.S; if (welcomed || !S.me || S.xp == null || !S.planets.get(S.selected)) return;
     welcomed = true;
     const key = "gofa.met." + a.me16(); if (S.xp > 0 || localStorage.getItem(key)) return;
-    localStorage.setItem(key, "1"); openTutorial();
+    localStorage.setItem(key, "1");
+    (window.GoFAStart ? window.GoFAStart.welcome(stage) : Promise.resolve()).then(() => openTutorial());
   }
   function openTutorial(mode) {
     if (tut) return;
@@ -2934,7 +2935,7 @@
         .pm-sep{height:1.5px;margin:6px 10px;background:#01d4fd;opacity:.6}`;
       document.head.append(st);
     }
-    const ICON = { reset: "M5 12a7 7 0 1 0 2.1-5M5 4v5h5", help: "M9 9a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1.1-1.3 2.1v.4M12 18.5v.1", menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
+    const ICON = { play: "M8 5l11 7-11 7z", reset: "M5 12a7 7 0 1 0 2.1-5M5 4v5h5", help: "M9 9a3 3 0 1 1 4.3 2.7c-.9.5-1.3 1.1-1.3 2.1v.4M12 18.5v.1", menu: "M5 7h14M5 12h14M5 17h14", up: "M12 16V5M7 10l5-5 5 5M5 20h14", down: "M12 4v11M7 10l5 5 5-5M5 20h14", out: "M10 5H5v14h5M14 8l4 4-4 4M18 12H9" };
     const orb = (k) => '<span class="pm-orb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="' + ICON[k] + '"/></svg></span>';
     const btn = el("button", null, root); btn.className = "pm-btn"; btn.innerHTML = orb("menu") + "<span>Menu</span>"; btn.title = "Menu";
     const menu = el("div", { display: "none" }, root); menu.className = "pm-menu";
@@ -2943,14 +2944,16 @@
       b.onclick = () => { hide(); fn(); }; return b; };
     const sep = () => { el("div", null, menu).className = "pm-sep"; };
     // players get the Original look only (owner 2026-12-07): no other views here, just help, the save and the log-out options
-    item("Help", "help", () => openHelp()); sep();
+    item("Help", "help", () => openHelp());
+    if (window.GoFAStart && window.GoFAStart.hasIntro()) item("Replay intro", "play", () => window.GoFAStart.playIntro());
+    sep();
     if (window.GoFAServer && window.GoFAServer.browser) {
       item("Export save", "up", () => window.GoFAServer.exportSave().catch((e) => alert("Export failed: " + e.message)));
       item("Import save", "down", () => { const i = document.getElementById("saveImport"); if (i) i.click(); });
       sep();
       item("Reset progress<small>Testing only</small>", "reset", () => confirmBox("RESET PROGRESS (TESTING ONLY)",
         "A tool for testing the beta.\n\nIt deletes every commander saved in this browser and goes back to the start. Your game file stays loaded.\n\nUse Export save first if you want to keep anything.",
-        () => window.GoFAServer.resetSave().then(() => { Object.keys(localStorage).filter((k) => /^gofa\.(met\.|hints)/.test(k)).forEach((k) => localStorage.removeItem(k)); location.reload(); })
+        () => window.GoFAServer.resetSave().then(() => { Object.keys(localStorage).filter((k) => /^gofa\.(met\.|hints|intro)/.test(k)).forEach((k) => localStorage.removeItem(k)); location.reload(); })
           .catch((e) => alert("Reset failed: " + e.message)))).classList.add("pm-test");
       sep();
     }

@@ -48,6 +48,11 @@ self.onmessage = async (e) => {
       for (const en of f.bgs) batch.push([en.name.split("/").pop(), new Blob([await L.readEntry(file, en)], { type: "image/jpeg" })]);
       postMessage({ batch, done: 0, total: 0 });
     }
+    if (f.intro && f.intro.length) {   // the intro videos play as they are
+      batch = [];
+      for (const en of f.intro) batch.push([/Logo/.test(en.name) ? "intro_logo.mp4" : "intro_movie.mp4", new Blob([await L.readEntry(file, en)], { type: "video/mp4" })]);
+      postMessage({ batch, done: 0, total: 0 });
+    }
     let scene3d = null;   // the 3D scene file (175 MB): passed on as it is; art.js keeps it and scene-worker.js reads it
     if (f.scene) { postMessage({ stage: "unpacking the 3D scene" }); scene3d = (await L.readEntry(file, f.scene)).buffer; }
     // the galaxy map and the game texts, for the in-browser game server (server-worker.js builds what re-tools/import_app.py writes to data/)
