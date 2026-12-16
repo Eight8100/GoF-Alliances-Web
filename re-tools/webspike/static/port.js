@@ -189,7 +189,7 @@
   }
   function rewardButton(parent, cx, cy, enabled, click, title) {   // -> { img, label(el), busy(on) }
     if (!document.getElementById("pSpinCss")) { const st = document.createElement("style"); st.id = "pSpinCss"; st.textContent = "@keyframes pspin{to{transform:rotate(360deg)}}"; document.head.append(st); }
-    const img = image("button_confirm_0", cx - 78, cy - 78, { parent }); img.style.visibility = "hidden"; img.title = title || ""; img.draggable = false;   // the 156 px sprite: its radial profile (ring at r 44, disc r 28) matches the frames, the small 128 px one does not
+    const img = image("button_confirm_0", cx - 78, cy - 78, { parent }); img.style.visibility = "hidden"; img.title = title || ""; img.draggable = false; img.dataset.hint = "reward";   // the 156 px sprite: its radial profile (ring at r 44, disc r 28) matches the frames, the small 128 px one does not
     let u0 = null, u1 = null, busy = false, spin = null; const self = { img, label: null };
     Promise.all([gold("button_confirm_0"), gold("button_confirm_1")]).then(([a0, a1]) => { u0 = a0; u1 = a1; img.src = u0; img.style.visibility = ""; });
     const look = () => { img.style.filter = busy || !enabled ? "brightness(.5)" : ""; if (self.label) self.label.style.color = busy || !enabled ? "#808080" : "#fff"; };
@@ -554,7 +554,7 @@
         text(name + ":", 128, cy - 28, 44, SKY, T, I);
         { const gi = image(SKILL_ICON[id], 0, 0, { parent: I }); gi.onload = () => { gi.style.left = 837 - gi.naturalWidth / 2 + "px"; gi.style.top = cy - gi.naturalHeight / 2 + "px"; }; }   // the glyph with its own ring, 1:1 (pixel-matched on Random_CommanderSkills: centre x 890 on the stage)
         gbar(I, 894, cy + 6, 784, cur / max); text(cur + "/" + max, 894, cy - 43, 44, "#fff", { ...T, width: "784px", textAlign: "center" }, I);
-        const cost = text("1", 1706, cy - 18, 44, "#38e038", T, I), plus = pressButton("button_plus", 1841, cy, 156, 156, () => {}, "Learn level " + (cur + 1), I);
+        const cost = text("1", 1706, cy - 18, 44, "#38e038", T, I), plus = pressButton("button_plus", 1841, cy, 156, 156, () => {}, "Learn level " + (cur + 1), I); plus.dataset.hint = "skill";
         fetch("/debug/quote?planet=" + S.order[0] + "&skill=" + id + "&level=" + (cur + 1) + "&player=" + a.me16()).then((r) => (r.ok ? r.json() : null)).then((q) => {
           if (!q) return; cost.textContent = String(q.cost); const why = cur + 1 > q.max_level ? gameText("INFO_MAX_SKILL_LEVEL_REACHED", null, "Top level reached.") : (S.skillPoints || 0) < q.cost ? gameText("ERROR_INSUFFICIENT_SKILLPOINTS", null, "Too few skill points.") : "";
           if (why) { plus.style.opacity = ".45"; plus.style.cursor = "default"; plus.onpointerenter = plus.onpointerleave = null; plus.title = why; plus.onclick = () => dialog(name, why); }
@@ -747,22 +747,36 @@
   const busyJobs = (x) => (Array.isArray(x) ? x.length > 0 : x instanceof Map ? x.size > 0 : !!x);
   const building = (t) => (pl) => pl.builds.some((b) => b.type === t);
   const HINT_WAIT = { 2: building(3), 3: building(1), 4: building(3), 5: building(2), 16: building(8), 19: building(6), 26: building(7), 29: building(10),
-    6: (pl) => busyJobs(pl.carrierJobs), 8: (pl) => busyJobs(pl.shipJobs), 17: (pl) => busyJobs(pl.droneJobs), 20: (pl) => busyJobs(pl.troopJobs), 28: (pl) => busyJobs(pl.research) };
-  function startHints(id) {   // the arrows of the running mission (start.js); they rest while its order runs and end when it is done
+    6: (pl) => busyJobs(pl.carrierJobs), 8: (pl) => busyJobs(pl.shipJobs), 11: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 12: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 14: (pl) => busyJobs(pl.shipJobs), 21: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 23: (pl) => pl.scans.some((x) => x.end > A().nowSrv()), 17: (pl) => busyJobs(pl.droneJobs), 18: (pl) => busyJobs(pl.droneJobs), 20: (pl) => busyJobs(pl.troopJobs), 28: (pl) => busyJobs(pl.research) };
+  const FLIGHT_WAIT = [10, 11, 12, 14, 18, 21, 24, 51];   // these missions rest while a carrier is on its way
+  const hintCargo = new Set();   // carriers that were loaded with cargo here (the client has no cargo field); the arrows for "deliver" need it
+  function hintInfo() {   // facts for the arrows of the missions that take several trips through the menus
+    const S = A().S, home = S.planets.get(S.order[0]); if (!home) return {};
+    const away = (c) => c.travel || c.move || c.moving, idle = home.carriers.filter((c) => !away(c)), aboard = (c, t) => (c.ships.find((x) => x.type === t) || {}).count || 0;
+    const on = (t) => (home.ships.find((x) => x.type === t) || {}).count || 0, sum = (t) => on(t) + home.carriers.reduce((n, c) => n + aboard(c, t), 0);
+    for (const id of [...hintCargo]) { const c = home.carriers.find((x) => x.id === id); if (!c || away(c)) hintCargo.delete(id); }
+    const atHome = (c) => !c.at || c.at === home.id, here = idle.filter(atHome);   // the colonise order leaves the carrier at the new planet
+    return { carrier: here.some((c) => c.ships.some((x) => x.count > 0)), away: idle.length > 0 && here.length === 0, fighters: sum(1), armed: Math.max(0, ...here.map((c) => aboard(c, 1))), freighter: sum(8) > 0, drones: (home.resources.find((r) => r.type === 5) || {}).amount || 0, yard: Math.max(0, ...home.structures.filter((x) => x.type === 2).map((x) => x.level)), cargo: idle.some((c) => hintCargo.has(c.id)) };
+  }
+  // the first mission the panel would show (ready, else first open) and whether the arrows can lead through it (49, the level 20, has none; 37 needs a skill point)
+  const nextMission = (list) => list.find((x) => x.done && !x.claimed) || list.find((x) => !x.claimed && !blocked(x.id));
+  const blocked = (id) => id === 37 && !(A().S.skillPoints > 0);
+  function startHints(id) {   // the arrows of the running mission (start.js); they rest while its order runs and end when it is done. id 0: "next up" (advisor, GET REWARD, START)
     const H = window.GoFAStart; if (!H) return;
     if (!hintsOn()) return H.hints.stop();
     const a = A();
-    H.hints.start(id, { stage, paused: () => !!tut,
-      waiting: (m) => { const pl = a.S.planets.get(a.S.selected); return !!(pl && HINT_WAIT[m] && HINT_WAIT[m](pl)); },
-      done: (m) => fetch("/debug/quote?planet=" + a.S.order[0] + "&tutorial=1&player=" + a.me16()).then((r) => (r.ok ? r.json() : [])).then((j) => j.some((x) => x.id === m && (x.done || x.claimed))) });
+    const quote = () => fetch("/debug/quote?planet=" + a.S.order[0] + "&tutorial=1&player=" + a.me16()).then((r) => (r.ok ? r.json() : []));
+    H.hints.start(id, { stage, paused: () => !!tut, info: hintInfo, enabled: hintsOn,
+      waiting: (m) => { const pl = a.S.planets.get(a.S.selected), home = a.S.planets.get(a.S.order[0]); return !!((pl && HINT_WAIT[m] && HINT_WAIT[m](pl)) || (home && FLIGHT_WAIT.includes(m) && home.carriers.some((c) => c.travel || c.move))); },
+      done: (m) => quote().then((j) => { if (m === 0) { const n = nextMission(j); return !n || !H.hints.has(n.id); } return j.some((x) => x.id === m && (x.done || x.claimed)); }) });
   }
   let welcomed = false;
   function welcomeNewCommander() {   // a new commander gets the welcome slides, then the first tutorial mission
     const a = A(), S = a.S; if (welcomed || !S.me || S.xp == null || !S.planets.get(S.selected)) return;
     welcomed = true;
-    const key = "gofa.met." + a.me16(); if (S.xp > 0 || localStorage.getItem(key)) return;
+    const key = "gofa.met." + a.me16(); if (S.xp > 0 || localStorage.getItem(key)) return startHints(0);   // a commander who has been here: the arrows start at the advisor
     localStorage.setItem(key, "1");
-    (window.GoFAStart ? window.GoFAStart.welcome(stage) : Promise.resolve()).then(() => openTutorial());
+    (window.GoFAStart ? window.GoFAStart.welcome(stage) : Promise.resolve()).then(() => { openTutorial(); startHints(0); });   // the arrow then points at START
   }
   function openTutorial(mode) {
     if (tut) return;
@@ -771,7 +785,7 @@
     tut = { p, mode: mode || "detail", data: null, id: null }; const ct = el("div", { position: "absolute", left: 0, top: 0, width: p.w + "px", height: p.h + "px" }, p.root);
     const fetchData = () => fetch("/debug/quote?planet=" + S.order[0] + "&tutorial=1&player=" + a.me16()).then((r) => (r.ok ? r.json() : [])).catch(() => null);
     const reload = () => fetchData().then((j) => { if (j && tut && tut.p === p) { tut.data = j; draw(); } });
-    const uncollected = () => (tut.data || []).filter((x) => !x.claimed).sort((x, y) => (y.done ? 1 : 0) - (x.done ? 1 : 0));
+    const uncollected = () => (tut.data || []).filter((x) => !x.claimed).sort((x, y) => (y.done ? 1 : 0) - (x.done ? 1 : 0) || (blocked(x.id) ? 1 : 0) - (blocked(y.id) ? 1 : 0));   // ready first; one that cannot be done yet (the skill mission without a skill point) last
     const sub = (x, line, w, label) => { image("list_bar_head2", x, line - 48, { parent: ct }).style.width = w + "px"; text(label, x + 15, line - 73, 44, "#fff", T, ct); hline(ct, x, line, w); image("line-blue_corner_subhead", x + w, line - 100, { parent: ct }); };
     const draw = () => {
       ct.textContent = ""; const list = uncollected(), cur = list.find((x) => x.id === tut.id) || list[0], listMode = tut.mode === "list";
@@ -812,7 +826,7 @@
         image(hintsOn() ? "checkbox_1" : "checkbox_0", 995, 1165, { parent: ct, click: () => { localStorage.setItem("gofa.hints", hintsOn() ? "0" : "1"); draw(); } }).title = "Hints";
         text("\u2193", 1124, 1198, 52, "#2fc8f0", { ...T, textShadow: "none" }, ct); text("HINTS", 1172, 1201, 44, "#fff", T, ct);
         text("START", 0, 1201, 44, "#fff", { ...T, left: "auto", right: (p.w - 1773) + "px" }, ct);
-        pressButton("button_confirm", 1861, 1229, 156, 156, () => { p.close(); startHints(cur.id); }, "Start", ct);   // the 156 px confirm sprite, ring and disc as in Random_TutorialMission.PNG
+        pressButton("button_confirm", 1861, 1229, 156, 156, () => { p.close(); startHints(cur.id); }, "Start", ct).dataset.hint = "start";   // the 156 px confirm sprite, ring and disc as in Random_TutorialMission.PNG
       } else {
         const lab = text("GET REWARD", 0, 1201, 44, "#fff", { ...T, left: "auto", right: (p.w - 1761) + "px" }, ct);
         const rb = rewardButton(ct, 1861, 1229, true, async () => {   // Random.MP4 63.7-64.1 s: greyed with the spinner while the server answers, then a hard cut to the next mission and the credits count up
@@ -1176,7 +1190,7 @@
       image("tab_corner" + k, x - l, top, { parent }); const rc = image("tab_corner" + k, x + w - r, top, { parent }); rc.style.transform = "scaleX(-1)";
       strip(parent, "tab_mid" + k, x - l + 36, top, (x + w - r) - (x - l + 36), 100);
       text(lab, x, top + 21, 40, "#000", { width: w + "px", textAlign: "center", lineHeight: "52px", textShadow: "none" }, parent);
-      const hit = el("div", { position: "absolute", left: x + "px", top: top + "px", width: w + "px", height: "100px", cursor: "pointer" }, parent); hit.onclick = () => pick(i); hit.dataset.hint = "tab:" + lab;
+      const hit = el("div", { position: "absolute", left: x + "px", top: top + "px", width: w + "px", height: "100px", cursor: "pointer" }, parent); hit.onclick = () => pick(i); if (!on) hit.dataset.hint = "tab:" + lab;
       x += w + g;
     });
   }
@@ -1197,8 +1211,8 @@
     const big = type !== 1; image(SICON[type] || "headline_icon_structure", big ? 60 : 76, big ? 48 : 62, { parent: p.root });
     sp = { p, planet: p0.id, slot: st.slot, type, tab: 0, q: null, sig: "", body: null, draw: null, sel: null, qty: 1, qv: 0 };
     if (p3 && p3.focusOn) p3.focusOn(st.slot);   // the 3D planet zooms into this building (and back out on close)
-    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => p.close() }); bb.title = "Back"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb;
-    if (type === 2) { const cb = p.root.querySelector('img[title="Close"]'); if (cb) { cb.src = art("button_small_list_0"); cb.title = "Structures"; cb.onclick = () => dialog("STRUCTURES", "The structure list has not been rebuilt in the original look yet."); cb.onpointerenter = cb.onpointerleave = null; } }
+    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => p.close() }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb;
+    if (type === 2) { const cb = p.root.querySelector('img[title="Close"]'); if (cb) { cb.src = art("button_small_list_0"); cb.title = "Structures"; cb.onclick = () => { p.close(); openStructureList(); }; cb.onpointerenter = cb.onpointerleave = null; } }
     const tabs = type === 2 ? ["DETAIL", "SHIPS", "CARRIERS"] : type === 7 ? ["DETAIL", "RESEARCH"] : type === 8 ? ["DETAIL", "SCAN", "MISSIONS"] : type === 6 ? ["DETAIL", "TROOPS"] : type === 10 ? ["DETAIL", "TRADE"] : type === 11 ? ["DETAIL", "ARTIFACTS"] : ["DETAIL", "INFO"];
     // the body is rebuilt each second while a countdown runs: a click whose press and release straddled a rebuild was lost (2026-11-16, shipyard tabs and
     // the carrier rows "did nothing"), so the timed rebuilds wait while a pointer is down in the panel and 250 ms after; rebuilds a click asks for (sig "") still run
@@ -1281,7 +1295,7 @@
       text(String(count(t)), 291 - 17, R + 57, 44, "#fff", T, I);
       const bd = image(badge, 0, 0, { parent: I }); bd.onload = () => { bd.style.left = 427 - 17 - bd.naturalWidth / 2 + "px"; bd.style.top = R + 84 - bd.naturalHeight / 2 + "px"; };
       text(name, 516 - 17, R + 36, 40, ok ? "#fff" : "#7e96a6", { ...T, letterSpacing: "2px" }, I); text(desc, 516 - 17, R + 79, 44, "#fff", T, I);
-      pressButton("button_next", 1174 - 17, R + 84, 156, 156, open, "Order", I).dataset.hint = "unit:" + kind;
+      pressButton("button_next", 1174 - 17, R + 84, 156, 156, open, "Order", I).dataset.hint = "unit:" + kind + ":" + t;
       image("line-blue_corner_list", 7, R + 171 - 100, { parent: I }); hline(I, 39, R + 171, 1206);
       const hit = el("div", { position: "absolute", left: "0px", top: R + "px", width: "1060px", height: "171px", cursor: "pointer" }, I); hit.onclick = open;
     });
@@ -1301,9 +1315,12 @@
     pressButton("button_minus", 122, 546, 156, 156, () => setQ(qty - 1), "Less", B); pressButton("button_plus", 816, 546, 156, 156, () => setQ(qty + 1), "More", B);
     const tx = 219, tw = 502, track = el("div", { position: "absolute", left: tx + "px", top: "529px", width: tw + "px", height: "34px", border: "2px solid #0b4560", borderRadius: "17px", background: "#04202f", boxSizing: "border-box", cursor: "pointer" }, B);
     const thumbX = tx + 60 + (max > 1 ? (qty - 1) / (max - 1) : 0) * (tw - 120);
+    const thumbX0 = (v) => tx + 60 + (max > 1 ? (v - 1) / (max - 1) : 0) * (tw - 120);
     pressButton("button_small_slider", thumbX, 546, 128, 128, () => {}, "", B).style.pointerEvents = "none";
     track.onpointerdown = (e) => { const k = A() && document.getElementById("port").firstChild.getBoundingClientRect(); const sx = k.width / 2048, f = ((e.clientX - k.left) / sx - 733 - tx - 60) / (tw - 120); setQ(1 + Math.max(0, Math.min(1, f)) * (max - 1)); };
     text(String(qty), 936, 518, 44, "#fff", T, B);
+    const need = Math.min(max, Math.max(1, 30 - count(1)));   // mission 14 asks for 30 fighters: until that many are picked the arrow sits on the slider where the 30 are (a tap there sets them)
+    if (kind === "s" && t === 1 && qty < need) { const mk = el("div", { position: "absolute", left: thumbX0(need) - 40 + "px", top: "513px", width: "80px", height: "66px", cursor: "pointer" }, B); mk.dataset.hint = "qty"; mk.onpointerdown = (e) => { e.stopPropagation(); setQ(need); }; }
     const can = !!q && !why && qty <= aff;
     const ok = pressButton("button_confirm", 1170, 544, 156, 156, async () => { if (!can) return; try { if (kind === "s") await a.orderShips(pl.id, y.id, t, qty); else await a.simpleOrder("order " + qty + " × carrier", [[202, a.W.concat([a.W.v(1, y.id), a.W.ld(2, a.W.concat([a.W.v(1, t), a.W.v(2, 1), a.W.v(3, qty)]))])]]); sp.sel = null; sp.sig = ""; sp.draw(); } catch (e) { a.log(e.message, true); } }, can ? "Order" : why || "Not enough resources", B);
     if (!can) { ok.style.opacity = ".45"; ok.style.cursor = "default"; ok.onpointerenter = ok.onpointerleave = null; }
@@ -1336,7 +1353,7 @@
     const a = A(), S = a.S, p0 = S.planets.get(S.selected); if (!p0 || sl) return;
     const p = panel({ rank: true, x: 748, y: 167, w: 1300, h: 1351, icon: "headline_icon_structure-list", title: "STRUCTURES", headY: 148, crossY: [623, 897, 1173], crossCenter: true, ref: "Random_Structures.PNG", onClose: () => { sl = null; } });
     sl = { p, planet: p0.id, sig: "", body: null, draw: null };
-    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => p.close() }); bb.title = "Back"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb;
+    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => p.close() }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb;
     p.close0 = p.close; p.close = () => { bb.remove(); p.close0(); };
     sl.scrollTop = 0;
     sl.draw = () => {
@@ -1418,7 +1435,7 @@
   function openBuildList(planetId) {
     const a = A(); if (bl) return;
     const p = panel({ rank: true, x: 748, y: 167, w: 1300, h: 1351, icon: "headline_icon_structure-list", title: "NEW STRUCTURE", headY: 148, crossY: [623, 897, 1173], crossCenter: true, ref: "Random_Structures.PNG", onClose: () => { if (bl && bl.bb) bl.bb.remove(); bl = null; } });
-    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => { p.close(); openStructureList(); } }); bb.title = "Back"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40;
+    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => { p.close(); openStructureList(); } }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40;
     bl = { p, planet: planetId, sig: "", body: null, bb, citadel: false, scrollTop: 0 };
     a.quoteJson("planet=" + planetId + "&dig=0").then((q) => { if (bl) { bl.citadel = !!(q && q.item); bl.sig = ""; } });   // the game offers a Citadel on citadel planets only
     bl.draw = () => {
@@ -1511,7 +1528,7 @@
     mine.forEach((m, i) => {
       const away = (home ? home.carriers : []).find((c) => c.travel && c.travel.mission === m.id), enemy = m.enemy.length ? m.enemy.map((e) => (a.SHIP[e.ship] || "ship " + e.ship) + " (threat " + e.threat + ")").join(", ") : "no enemy fleet";
       row(I, i * 172, dx, { info: ["mission", m.type], name: (a.MISSION[m.type] || "Mission " + m.type).toUpperCase() + "   LEVEL " + m.level, sub: away ? "CARRIER #" + away.id + " BACK IN " + durTxt(away.travel.end - a.nowSrv()) : "EXPIRES IN " + durTxt(m.expires - a.nowSrv()) + " · " + enemy.toUpperCase(), subColor: away ? "#7fe619" : "#27d0f0", barW: 1000,
-        buttons: (y) => { if (away) return; pressButton("button_next", 1174 - dx, y, 156, 156, () => sendCarrier(pl, m), "Send a carrier", I); } });
+        buttons: (y) => { if (away) return; pressButton("button_next", 1174 - dx, y, 156, 156, () => sendCarrier(pl, m), "Send a carrier", I).dataset.hint = "mission"; } });
     });
     sk.done(Math.max(1, mine.length) * 172 + 10);
   }
@@ -1548,22 +1565,26 @@
       if (!p.root.isConnected) return;
       body.textContent = ""; const onPlanet = onP(), types = typesNow(); text("CARRIER #" + c.id + " AT " + (a.planetLabel ? a.planetLabel(c.at) : c.at), 57, 188, 44, "#fff", RT, body);
       if (!types.length) text(atRec() ? "There are no ships on this planet. Build some at the shipyard first." : "Loading the planet …", 57, 262, 40, SKY, RT, body);
-      const rowAt = (y, label, val, dec, inc, all) => {
+      const rowAt = (y, label, val, dec, inc, all, hk) => {
         image("list_bg_bar2", 40, y + 22, { parent: body }).style.width = "1130px"; text(label, 57, y, 36, "#fff", RT, body);
-        small("button_minus", 1230, y + 30, dec, "Fewer"); text(fmt(val), 1285, y - 2, 40, "#fff", { ...RT, width: "190px", textAlign: "center" }, body); small("button_plus", 1530, y + 30, inc, "More"); small("button_next", 1640, y + 30, all, "All");
+        small("button_minus", 1230, y + 30, dec, "Fewer"); text(fmt(val), 1285, y - 2, 40, "#fff", { ...RT, width: "190px", textAlign: "center" }, body); small("button_plus", 1530, y + 30, inc, "More").dataset.hint = hk || "plus"; small("button_next", 1640, y + 30, all, "All").dataset.hint = hk ? hk.replace("load:", "loadall:") : "all";
       };
-      types.forEach((t, i) => { const max = (onPlanet[t] || 0) + (aboard[t] || 0), w = want[t] || 0; rowAt(262 + i * 72, (a.SHIP[t] || "Ship " + t).toUpperCase() + "   (MAX " + fmt(max) + ")", w, () => { want[t] = Math.max(0, w - 1); draw(); }, () => { want[t] = Math.min(max, w + 1); draw(); }, () => { want[t] = max; draw(); }); });
+      types.forEach((t, i) => { const max = (onPlanet[t] || 0) + (aboard[t] || 0), w = want[t] || 0; rowAt(262 + i * 72, (a.SHIP[t] || "Ship " + t).toUpperCase() + "   (MAX " + fmt(max) + ")", w, () => { want[t] = Math.max(0, w - 1); draw(); }, () => { want[t] = Math.min(max, w + 1); draw(); }, () => { want[t] = max; draw(); }, "load:s" + t); });
       // the space of the NEW loadout (one ship's space from the server's quote); keeping or lowering what is aboard is always allowed
       const space = perShip ? Object.entries(want).reduce((s, [t, n]) => s + (n || 0) * (perShip[t] || 0), 0) : cap;
       const y0 = 262 + types.length * 72 + 18, total = cargo[1] + cargo[2] + cargo[3] + cargo[4], over = space != null && total > space && total > now[1] + now[2] + now[3] + now[4];
       text("CARGO", 57, y0, 40, SKY, RT, body); if (space != null) text(fmt(total) + " OF " + fmt(space) + " SPACE", 700, y0, 36, over ? "#ff7a66" : "#27d0f0", RT, body);
-      [1, 2, 3, 4].forEach((t, k) => { const max = stock(t) + now[t], step = t === 4 ? 10 : 100; rowAt(y0 + 56 + k * 72, (a.RES[t] || "Resource " + t).toUpperCase() + "   (MAX " + fmt(max) + ")", cargo[t], () => { cargo[t] = Math.max(0, cargo[t] - step); draw(); }, () => { cargo[t] = Math.min(max, cargo[t] + step); draw(); }, () => { cargo[t] = Math.max(0, Math.min(max, cap == null ? max : Math.max(0, cap - (total - cargo[t])))); draw(); }); });
+      [1, 2, 3, 4].forEach((t, k) => { const max = stock(t) + now[t], step = t === 4 ? 10 : 100; rowAt(y0 + 56 + k * 72, (a.RES[t] || "Resource " + t).toUpperCase() + "   (MAX " + fmt(max) + ")", cargo[t], () => { cargo[t] = Math.max(0, cargo[t] - step); draw(); }, () => { cargo[t] = Math.min(max, cargo[t] + step); draw(); }, () => { cargo[t] = Math.max(0, Math.min(max, cap == null ? max : Math.max(0, cap - (total - cargo[t])))); draw(); }, space > 0 ? "load:r" + t : "x"); });
       const ok = pressButton("button_confirm", 1690, 1085, 156, 156, async () => {
         if (over || cap == null) return; const ts = typesNow();
         p.close(); const req = [W.v(1, c.id), W.ld(2, W.concat(ts.filter((t) => (want[t] || 0) > 0).map((t) => W.ld(1, W.concat([W.v(1, t), W.v(2, want[t])]))))), W.ld(3, W.concat([1, 2, 3, 4].filter((t) => cargo[t] > 0).map((t) => W.ld(1, W.concat([W.v(1, t), W.v(2, cargo[t])])))))];
         try { await a.simpleOrder("load carrier #" + c.id, [[110, W.concat(req)]]); } catch (e) { dialog("LOAD SHIPS", "The server refused: " + (e.message || e)); return; }
+        if ([1, 2, 3, 4].some((t) => cargo[t] > 0)) hintCargo.add(c.id); else hintCargo.delete(c.id);
         const f = freshCarrier(c.id); if (f && cv3 && cv3.c && cv3.c.id === c.id) openCarrier(f);   // the carrier view shows the new load
       }, over ? "More than the carrier can hold" : "Load", body); if (over || cap == null) dimmed(ok);
+      const shipsChanged = typesNow().some((t) => (want[t] || 0) !== (aboard[t] || 0)), cargoChanged = [1, 2, 3, 4].some((t) => cargo[t] !== now[t]);
+      ok.dataset.hint = shipsChanged || cargoChanged ? "loadok" + (cargoChanged ? " loadok:c" : "") : "";   // the arrow goes to the check once something is changed (loadok:c: the cargo)
+      ok.dataset.cargo = [1, 2, 3, 4].some((t) => cargo[t] > 0) ? "1" : "0";
     };
     draw();
   }
@@ -1598,7 +1619,7 @@
       text("QUALITY " + (t.quality == null ? "?" : t.quality) + "   METAL " + (res[1] || "?") + "   GAS " + (res[2] || "?") + "   CRYSTAL " + (res[3] || "?"), 57, 192, 44, "#fff", RT, B);
       text(t.label === "free" ? "UNCLAIMED" : t.label === "yours" ? "YOUR PLANET" : (t.owner || t.label).toUpperCase(), 57, 248, 44, t.label === "free" ? "#7fe619" : t.label === "yours" ? "#27d0f0" : "#ff7a66", RT, B);
       if (ord.note) text(ord.note, 1735, 192, 40, ord.noteBad ? "#ff7a66" : "#7fe619", { ...RT, transform: "translateX(-100%)" }, B);
-      const row = (c, y, order, line, color, can, label) => {   // one carrier: name and ships, a line of numbers, the send button (an attack asks twice)
+      const row = (c, y, order, line, color, can, label, hint) => {   // one carrier: name and ships, a line of numbers, the send button (an attack asks twice)
         const key = c.id + ":" + order, armed = ord.armed === key;
         image("list_bg_bar2", 40, y + 52, { parent: B }).style.width = "1500px";
         text("CARRIER #" + c.id + "   " + (c.ships.length ? c.ships.map((x) => x.count + " × " + (a.SHIP[x.type] || x.type)).join(", ") : "NO SHIPS"), 57, y, 40, "#fff", RT, B);
@@ -1610,7 +1631,7 @@
           try { await a.simpleOrder(label.toLowerCase() + " planet " + t.id + " with carrier #" + c.id, [[203, a.W.concat([a.W.v(1, c.id), a.W.v(2, order), a.W.v(3, t.id), a.W.dbl(5, 1.0)])]]); await a.refreshPlanets(a.S.order); ord.q = {}; ord.note = "CARRIER #" + c.id + " IS ON ITS WAY"; ord.noteBad = false; }
           catch (e) { ord.note = "THE SERVER REFUSED: " + (e.message || e); ord.noteBad = true; }
           bumpAll(); if (ord) ord.draw();
-        }, can ? label + " with carrier #" + c.id : "Not possible", B); if (!can) dimmed(b);
+        }, can ? label + " with carrier #" + c.id : "Not possible", B); if (!can) dimmed(b); else if (hint) b.dataset.hint = hint;
       };
       if (!attack) {   // COLONISE a free planet / RELOCATE a carrier to an own one
         const order = t.label === "free" ? 6 : 2, label = order === 6 ? "COLONISE" : "RELOCATE", idle = home ? home.carriers.filter((c) => !c.travel && !c.move) : [];
@@ -1618,8 +1639,16 @@
         if (!idle.length) text("No idle carrier: build one at the shipyard or wait until one is back.", 57, 372, 40, "#ff7a66", RT, B);
         idle.slice(0, 6).forEach((c, i) => {
           const q = get("m:" + c.id + ":" + t.id, () => a.quoteMove(c.id, t.id)), full = q && order === 6 && q.outer_limit != null && q.outer >= q.outer_limit;
+          if (order === 2 && i >= 3) return;   // room for the delivery rows below
           row(c, 370 + i * 140, order, q ? "TRIP " + durTxt(q.seconds) + (order === 6 && q.outer_limit != null ? " · PLANETS " + q.outer + "/" + q.outer_limit : "") + (full ? " — PLANET LIMIT REACHED" : "") : "…", full ? "#ff7a66" : "#27d0f0", !!q && !full, label);
         });
+        if (order === 2 && idle.length) {   // DELIVER (203 order 3): the same trip, and the cargo aboard is unloaded here (the server's "deliver"); our own row, the original's screen for it is not recorded
+          const y0 = 370 + Math.min(idle.length, 3) * 140 + 10; sub("DELIVER THE CARGO HERE", y0);
+          idle.slice(0, 2).forEach((c, i) => {
+            const q = get("m:" + c.id + ":" + t.id, () => a.quoteMove(c.id, t.id)), load = q && q.cargo ? Object.values(q.cargo).reduce((n, v) => n + v, 0) : 0;
+            row(c, y0 + 62 + i * 140, 3, q ? (load ? "TRIP " + durTxt(q.seconds) + " · CARGO " + fmt(load) : "NO CARGO ABOARD") : "…", load ? "#27d0f0" : "#ff7a66", !!q && load > 0, "DELIVER", "deliver");
+          });
+        }
         return;
       }
       // ---- a pirate base / another player: intel, spy drones, attack
@@ -1634,18 +1663,19 @@
       const sc = S.order.map((id) => S.planets.get(id)).find((x) => x && x.structures.some((s) => s.type === 8 && s.level > 0));
       if (!sc) text("No scanner yet: build one to send spy drones.", 57, 530, 40, "#ff7a66", RT, B);
       else {
-        const scanner = sc.structures.find((s) => s.type === 8 && s.level > 0), have = (sc.resources.find((r) => r.type === 5) || {}).amount || 0, n = Math.max(1, ord.qty);
+        const scanner = sc.structures.find((s) => s.type === 8 && s.level > 0), have = (sc.resources.find((r) => r.type === 5) || {}).amount || 0; if (!ord.touched && have > 0 && ord.qty > have) ord.qty = have;   // fewer drones than the default: the default shrinks to what is ready
+        const n = Math.max(1, ord.qty);
         const q = get("s:" + sc.id + ":" + n, () => a.quoteJson("planet=" + sc.id + "&spy=" + t.id + "&drones=" + n)), short = !q || q.have < q.drones;
         image("list_bg_bar2", 40, 538, { parent: B }).style.width = "1500px";
         text("SPY DRONES   " + n + "   (" + fmt(have) + " READY)", 57, 486, 40, "#fff", RT, B);
         text(q ? "SUCCESS " + a.pct(q.chance) + " · DETECTED " + a.pct(q.detect) + " · IDENTIFIES ABOUT " + q.limits.ships + " SHIPS" + (q.have < q.drones ? " — NEEDS " + q.drones + " DRONES" : "") : "…", 57, 532, 36, q && q.have < q.drones ? "#ff7a66" : "#27d0f0", RT, B);
-        pressButton("button_minus", 1230, 526, 156, 156, () => { ord.qty = Math.max(1, ord.qty - 1); ord.draw(); }, "Fewer drones", B); pressButton("button_plus", 1390, 526, 156, 156, () => { ord.qty = Math.min(99, ord.qty + 1); ord.draw(); }, "More drones", B);
+        pressButton("button_minus", 1230, 526, 156, 156, () => { ord.touched = true; ord.qty = Math.max(1, ord.qty - 1); ord.draw(); }, "Fewer drones", B); pressButton("button_plus", 1390, 526, 156, 156, () => { ord.touched = true; ord.qty = Math.min(99, ord.qty + 1); ord.draw(); }, "More drones", B);
         const b = pressButton("button_confirm", 1660, 526, 156, 156, async () => {
           if (short) return;
           try { await a.simpleOrder("spy on planet " + t.id + " with " + n + " drones", [[327, a.W.concat([a.W.v(1, scanner.id), a.W.v(2, t.id), a.W.v(3, n)])]]); await a.loadSpyReports(); ord.q = {}; ord.note = "SPY DRONES SENT"; ord.noteBad = false; }
           catch (e) { ord.note = "THE SERVER REFUSED: " + (e.message || e); ord.noteBad = true; }
           bumpAll(); if (ord) ord.draw();
-        }, short ? "Not enough spy drones" : "Send spy drones", B); if (short) dimmed(b);
+        }, short ? "Not enough spy drones" : "Send spy drones", B); if (short) dimmed(b); else b.dataset.hint = "spy";
       }
       sub("ATTACK", 650);
       const war = home ? home.carriers.filter((c) => !c.travel && !c.move && c.ships.some((x) => x.count > 0 && x.type !== 8 && x.type !== 9)) : [];
@@ -2098,7 +2128,7 @@
     const orders = () => openOrders(target()), info = ["pa_icon_info", "PLANET STATS", orders];
     const rows = p.mine ? [info, ["planet_icon_white", "VIEW PLANET", async () => {
         a.S.selected = p.id; try { await a.refreshPlanets([p.id]); } catch (e) { /* the poll catches up */ } pp.close(); showView("planet"); }],
-        ["pa_icon_relocate", "RELOCATE FLEET", orders], ["pa_icon_deliver", "DELIVER CARGO", () => openFleets()]]
+        ["pa_icon_relocate", "RELOCATE FLEET", orders], ["pa_icon_deliver", "DELIVER CARGO", orders]]
       : target().label === "free" ? [info, ["pa_icon_conquer", "COLONIZE PLANET", orders]]
       : [info, ["sm_icon_spydrones", "SEND SPY DRONE", orders], ["pa_icon_fleet", "ATTACK PLANET", orders]];
     rows.forEach(([ic, label, fn], n) => {
@@ -2108,7 +2138,7 @@
       const g = image(ic, 0, 0, { parent: ring }); Object.assign(g.style, { left: "50%", top: "50%", width: ic === "planet_icon_white" ? "44px" : "60px", transform: "translate(-50%,-50%)" });
       text(label, 1176 - 1020, cy - 28, 44, "#fff", { textShadow: "none", lineHeight: "56px" }, pp.root);
       hline(pp.root, 30, cy + 84, 940);
-      pressButton("button_next", 1904 - 1020, cy, 156, 156, go(fn), label, pp.root);
+      pressButton("button_next", 1904 - 1020, cy, 156, 156, go(fn), label, pp.root).dataset.hint = "row:" + ({ "COLONIZE PLANET": "colonize", "ATTACK PLANET": "attack", "SEND SPY DRONE": "spy", "RELOCATE FLEET": "relocate", "DELIVER CARGO": "deliver", "VIEW PLANET": "view" }[label] || "other");
     });
     sys.focusPanel = pp;
   }
@@ -2153,6 +2183,7 @@
       const badge = docked ? image("fleets_icon_own", x - 42, y - r - 42 + 0.2 * r, { parent: sys.items }) : null;
       if (badge) badge.title = docked + " carrier" + (docked > 1 ? "s" : "") + " stationed here";
       sys.marks.push({ ball, nmEl, owEl, i, badge });
+      ball.dataset.hint = (p.mine ? "planet:own " + (p.id === a.S.order[0] ? "planet:home" : "planet:colony") : "planet:" + (p.npc ? "pirate" : ((p.own && p.own.label) || "free") === "free" ? "free" : "other"));   // the tutorial arrows
       ball.onclick = async () => {
         if (sys.layout) { sysFocus(i, p); return; }   // 3D: the game's planet focus (camera flies in, PLANET side panel)
         if (p.mine) { a.S.selected = p.id; try { await a.refreshPlanets([p.id]); } catch (e) { /* the poll catches up */ } showView("planet"); return; }
@@ -2194,7 +2225,7 @@
       // group (Lb_t75 bottom left: button_group ~(110, 1204), the group name or "NO GROUP" in cyan, "CHANGE CARRIER GROUP"): 330 creates a group
       // {1 0, 2 "Group n"}, 329 {1 carrier, 2 group} puts the carrier in it; the groups come from 109 field 2 (app.js S.groups)
       pressButton("button_group", 110, 1204, 156, 156, () => chooseGroup(), "Change carrier group", L);
-      pressButton("button_next", 110, 520, 156, 156, () => cv3.c && loadShips(cv3.c), "Load ships into the carrier", L); text("LOAD SHIPS", 210, 492, 38, "#fff", T, L); text("INTO THE CARRIER", 210, 540, 38, "#38d6f2", T, L);   // my addition: the original screen for this is not known
+      pressButton("button_next", 110, 520, 156, 156, () => cv3.c && loadShips(cv3.c), "Load ships into the carrier", L).dataset.hint = "loadships"; text("LOAD SHIPS", 210, 492, 38, "#fff", T, L); text("INTO THE CARRIER", 210, 540, 38, "#38d6f2", T, L);   // my addition: the original screen for this is not known
       const grT = text("", 210, 1150, 38, "#38d6f2", T, L); text("CHANGE CARRIER GROUP", 210, 1204, 38, "#fff", T, L);
       // demolish (Lb_t75: the trash can above the upgrade button ~(1936, 1206)): the game's confirm text, then request 247 {1 carrier}
       pressButton("button_trash", 1936, 1206, 156, 156, () => demolishCarrier(), "Demolish the carrier", L);
@@ -2392,7 +2423,7 @@
         const i1 = image("fleet-stats_icon_ships", 0, 0, { parent: I }); i1.onload = () => { i1.style.left = 1382 - 17 - i1.naturalWidth / 2 + "px"; i1.style.top = R + 63 - i1.naturalHeight / 2 + "px"; };
         const i2 = image("fleet-stats_icon_cargo", 0, 0, { parent: I }); i2.onload = () => { i2.style.left = 1382 - 17 - i2.naturalWidth / 2 + "px"; i2.style.top = R + 118 - i2.naturalHeight / 2 + "px"; };
         text(String(ships), 1418 - 17, R + 29, 32, "#fff", { ...T, lineHeight: "44px" }, I); text(cq ? used + "/" + cq.capacity : "", 1418 - 17, R + 83, 32, "#fff", { ...T, lineHeight: "44px" }, I);
-        pressButton("button_next", 1889 - 17, R + 84, 156, 156, () => (p3 ? openCarrier(c) : 0) || dialog("CARRIER #" + c.id, (MKNAME[cBase(c)] || "MK") + " - level " + c.level + "\n" + (c.moving ? "in flight" : "at " + (m ? m.name : c.at)) + "\nShips: " + (c.ships.length ? c.ships.map((x) => x.count + " x " + (A().SHIP[x.type] || x.type)).join(", ") : "none") + "\nCargo: " + used + (cq ? " of " + cq.capacity : "") + "\n\nThe carrier screen (loading, orders) is in the plain interface for now."), "Open", I);
+        pressButton("button_next", 1889 - 17, R + 84, 156, 156, () => (p3 ? openCarrier(c) : 0) || dialog("CARRIER #" + c.id, (MKNAME[cBase(c)] || "MK") + " - level " + c.level + "\n" + (c.moving ? "in flight" : "at " + (m ? m.name : c.at)) + "\nShips: " + (c.ships.length ? c.ships.map((x) => x.count + " x " + (A().SHIP[x.type] || x.type)).join(", ") : "none") + "\nCargo: " + used + (cq ? " of " + cq.capacity : "") + "\n\nThe carrier screen (loading, orders) is in the plain interface for now."), "Open", I).dataset.hint = "fleet:open";
         image("line-blue_corner_list", 7, R + 170 - 100, { parent: I }); hline(I, 39, R + 170, 1924);
       });
       sc.setHeight(Math.max(1, list.length) * 170 + 6);
@@ -2815,7 +2846,7 @@
     text("0", 1566, 56, 34, "#e0b24a", { id: "pCredits" }).id = "pCredits";
     // commander portrait (top right)
     { const pp = image("commander_menu_terran_1", 1818, 34, { click: () => openCommander() }); pp.id = "pPortrait"; pp.title = "Commander"; pp.dataset.hint = "commander"; }   // switched to the player's species in update()
-    { const p2 = image("commander_menu_terran_1", 1818, 262, { click: () => openTutorial() }); p2.id = "pPortrait2"; p2.title = "Tutorial missions"; }   // the second portrait under the commander's (frames: the advisor, opens TUTORIAL MISSIONS)
+    { const p2 = image("commander_menu_terran_1", 1818, 262, { click: () => openTutorial() }); p2.id = "pPortrait2"; p2.title = "Tutorial missions"; p2.dataset.hint = "advisor"; }   // the second portrait under the commander's (frames: the advisor, opens TUTORIAL MISSIONS)
     { const ch = pressButton("button_menu_commander", 1837 + 86, 12 + 66, 172, 132, () => openCommander(), "Commander"); ch.id = "pRank"; ch.style.opacity = "0"; ch.style.pointerEvents = "none"; }   // shown instead of the portrait while a side panel is open (rankMode)
     xpBar(stage, XP_BAR_X, XP_BAR_Y);   // under the portrait, 98 px higher under the chevron
     [[2000, 72, "pBadge1", "Skill points to spend"], [2000, 326, "pBadge2", "A mission reward is ready"]].forEach(([bx, by, id, tip]) => { const b = el("div", { position: "absolute", left: bx - 21 + "px", top: by - 21 + "px", width: "42px", height: "42px", borderRadius: "21px", background: "#7fe619", boxShadow: "0 0 0 4px rgba(10,40,20,.55)", color: "#1c4a00", font: "bold 34px Klavika, system-ui, sans-serif", textAlign: "center", lineHeight: "42px", pointerEvents: "none", display: "none" }); b.id = id; b.title = tip; b.textContent = "!"; });   // the green ! on the commander (skill points) and the advisor (a tutorial reward is ready), as in Random2_t14

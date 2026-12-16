@@ -177,50 +177,94 @@
     });
   }
 
-  /* ---- tutorial hints: per mission the things to tap, outermost first; the arrow sits on the deepest one on screen.
-     port.js marks its controls with data-hint. ---- */
-  const build = (t) => ["structures", "new", "build:" + t];
-  const inside = (t, ...more) => ["structures", "struct:" + t, ...more];
+  /* ---- tutorial hints: per mission the things to tap, outermost first; the arrow sits on the deepest one that is on screen (and not greyed out).
+     port.js marks its controls with data-hint. A chain may be a function of info() (facts from port.js: a loaded carrier, fighters, ...), for missions
+     that need several trips through the menus. Mission 0 = "next up": the advisor (green !), then GET REWARD / START inside the TUTORIAL MISSIONS panel. ---- */
+  const HOME = ["planet:own", "row:view"];   // from the system view back to the planet screen (tap the own planet, VIEW PLANET)
+  const build = (t) => [...HOME, "structures", "new", "build:" + t];
+  const inside = (t, ...more) => [...HOME, "structures", "struct:" + t, ...more];
+  const LOAD = (ok, ...pick) => ["menu_fleets", "fleet:open", "loadships", ...pick, ok];   // fleets -> the carrier -> LOAD SHIPS -> what to put aboard -> the check (ok: loadok = anything changed, loadok:c = cargo chosen)
+  const FREIGHTER = (i) => (i.yard < 2 ? [...HOME, "structures", "up:2"] : inside(2, "tab:SHIPS", "unit:s:8", "confirm"));   // the freighter needs shipyard level 2
+  const RETURN = ["system", "planet:home", "row:relocate", "confirm"];   // the colonise order leaves the carrier at the new planet: first bring it home (the shipyard, the troops and the freighters are there)
+  const HOMEFIRST = (i, chain) => (i.away ? RETURN : chain);
+  const SEND = (...more) => ["system", ...more, "confirm"];   // system view -> a planet -> its row -> the carrier row's button
   const CHAIN = {
-    2: build(3), 3: ["structures", "up:1"], 4: ["structures", "up:3"], 5: build(2),
-    6: inside(2, "tab:CARRIERS", "unit:c", "confirm"), 8: inside(2, "tab:SHIPS", "unit:s", "confirm"),
-    10: ["system"], 11: ["menu_fleets"], 12: ["menu_fleets"], 14: ["system"], 16: build(8), 17: inside(8, "tab:SCAN", "drones"),
-    18: ["system"], 19: build(6), 20: inside(6, "tab:TROOPS", "confirm"), 21: ["menu_fleets"], 23: inside(8, "tab:SCAN", "scan"),
-    24: inside(8, "tab:MISSIONS", "confirm"), 26: build(7), 28: inside(7, "tab:RESEARCH", "research"), 29: build(10),
-    30: inside(10, "tab:TRADE", "confirm"), 37: ["commander", "tab:SKILLS"], 42: ["system"], 51: ["system"],
+    0: ["advisor"],
+    2: build(3), 3: [...HOME, "structures", "up:1"], 4: [...HOME, "structures", "up:3"], 5: build(2),
+    6: inside(2, "tab:CARRIERS", "unit:c:1", "confirm"), 8: inside(2, "tab:SHIPS", "unit:s:1", "confirm"),
+    10: (i) => (i.carrier ? SEND("planet:free", "row:colonize") : LOAD("loadok", "load:s1")),
+    11: (i) => HOMEFIRST(i, i.freighter ? LOAD("loadok:c", "load:s8", "load:r1") : FREIGHTER(i)),
+    12: (i) => (i.cargo ? ["system", "planet:colony", "row:deliver", "deliver"] : HOMEFIRST(i, i.freighter ? LOAD("loadok:c", "load:s8", "load:r1") : FREIGHTER(i))),
+    14: (i) => (i.fighters < 30 ? inside(2, "tab:SHIPS", "unit:s:1", "confirm", "qty") : HOMEFIRST(i, i.armed < 30 ? LOAD("loadok", "loadall:s1") : SEND("planet:pirate", "row:attack"))),
+    16: build(8), 17: inside(8, "tab:SCAN", "drones"),
+    18: (i) => (i.drones < 1 ? inside(8, "tab:SCAN", "drones") : ["system", "planet:pirate", "row:spy", "spy"]), 19: build(6), 20: inside(6, "tab:TROOPS", "confirm"),
+    21: (i) => HOMEFIRST(i, i.freighter ? LOAD("loadok:c", "load:s8", "loadall:r4") : FREIGHTER(i)),
+    23: inside(8, "tab:SCAN", "scan", "job-ready"),
+    24: (i) => (i.carrier ? inside(8, "tab:MISSIONS", "mission", "confirm") : LOAD("loadok", "load:s1")),
+    26: build(7), 28: inside(7, "tab:RESEARCH", "research"), 29: build(10),
+    30: inside(10, "tab:TRADE", "confirm"), 37: ["commander", "tab:SKILLS", "skill"], 42: ["system", "jumpgate"],
   };
+  const OUT = ["small_close", "close"];   // the X / back button of a panel or screen that covers what the chain needs (the back button is preferred)
+  const PANEL = ["start", "reward"];   // inside the TUTORIAL MISSIONS panel (it covers the screen, so only its own buttons count)
   let cur = null, layer = null, timers = [];
-  function onScreen(e) {   // its box, if nothing covers its middle
-    const r = e.getBoundingClientRect(); if (!r.width || !r.height) return null;
+  function onScreen(e) {   // its box, if nothing covers its middle and it is not greyed out
+    const r = e.getBoundingClientRect(); if (!r.width || !r.height || +getComputedStyle(e).opacity < 0.7) return null;
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return top && (top === e || e.contains(top)) ? r : null;
   }
+  const chainOf = (id) => { const c = CHAIN[id]; return typeof c === "function" ? c(cur.info ? cur.info() : {}) : c; };
+  const clippedIn = (e) => {   // inside a scrolling list but outside what it shows: its list and how far to scroll to centre it
+    const v = e.closest(".pscroll"); if (!v) return null;
+    const r = e.getBoundingClientRect(), vr = v.getBoundingClientRect(); if (!r.width || !vr.width) return null;
+    const cy = r.top + r.height / 2; return cy < vr.top || cy > vr.bottom ? { v, vr, by: cy - (vr.top + vr.height / 2) } : null;
+  };
+  const WAIT = {};
   function target() {
-    const chain = CHAIN[cur.id];
-    for (let i = chain.length - 1; i >= 0; i--)
-      for (const e of cur.stage.querySelectorAll('[data-hint="' + chain[i] + '"]')) { const r = onScreen(e); if (r) return r; }
-    return null;
+    const chain = cur.paused() ? PANEL : chainOf(cur.id);
+    const find = (list) => {
+      for (let i = list.length - 1; i >= 0; i--) {
+        let clip = null;
+        for (const e of cur.stage.querySelectorAll('[data-hint~="' + list[i] + '"]')) { const r = onScreen(e); if (r) return r; if (!clip) { const c = clippedIn(e); if (c) clip = { e, ...c }; } }
+        if (clip) {   // it is further down (or up) the list: the list scrolls to it once; if the player scrolls away, the arrow waits at the list's edge
+          if (!cur.scrolled.has(clip.e)) { cur.scrolled.add(clip.e); clip.v.scrollTo({ top: clip.v.scrollTop + clip.by, behavior: "smooth" }); return WAIT; }
+          const r = clip.e.getBoundingClientRect(); return { left: r.left, width: r.width, top: clip.by > 0 ? clip.vr.bottom - 40 : clip.vr.top + 40, height: 0 };
+        }
+      }
+      return null;
+    };
+    const r = find(chain); if (r === WAIT) return null;
+    return r || (!cur.paused() || cur.stage.querySelector('[data-hint="start"],[data-hint="reward"]') ? find(OUT) : null);   // (the missions panel: only when another panel is in front of its buttons)   // nothing of the chain to tap here (a screen is in the way): the way out of it
   }
   function tick() {
     if (!cur) return;
-    const r = cur.paused() || cur.waiting(cur.id) ? null : target();
+    if (cur.enabled && !cur.enabled()) return stop();   // HINTS was switched off in the missions panel
+    const w = cur.paused() ? false : !!cur.waiting(cur.id);
+    if (cur.wasWaiting && !w) check(true);   // a running order just ended: ask the server at once whether the mission is done
+    cur.wasWaiting = w;
+    const r = w || cur.settle ? null : target();
     layer.style.display = r ? "block" : "none";
     if (!r) return;
     const s = cur.stage.getBoundingClientRect(), k = s.width / cur.stage.offsetWidth || 1;
     layer.style.left = (r.left + r.width / 2 - s.left) / k + "px"; layer.style.top = (r.top + r.height / 2 - s.top) / k + "px";
   }
+  function check(settle) {   // is the mission done? (-> next up: the advisor) / is mission 0 still needed? settle: hide the arrow until the answer is in
+    const mine = cur; if (!mine || mine.checking) return; mine.checking = true; mine.settle = settle === true;
+    mine.done(mine.id).then((d) => {
+      mine.checking = false; mine.settle = false; if (cur !== mine) return;
+      if (d && mine.id) start(0, mine.ctx); else if (d) stop();
+    }).catch(() => { mine.checking = false; mine.settle = false; });
+  }
   function stop() { timers.forEach(clearInterval); timers = []; if (layer) layer.remove(); layer = cur = null; }
-  // ctx: stage, paused() (a screen of the tutorial is open), waiting(id) (the order is running), done(id) -> Promise<bool>
+  // ctx: stage, enabled() (HINTS is on), paused() (the TUTORIAL MISSIONS panel is open), waiting(id) (the order is running), info(), done(id) -> Promise<bool>
   function start(id, ctx) {
     stop(); if (!CHAIN[id]) return;
-    style(); cur = { id, ...ctx };
+    style(); cur = { id, ctx, ...ctx, scrolled: new WeakSet() };
     layer = el("div", "th-hint", cur.stage);
     for (let i = 0; i < 3; i++) el("div", "th-ring", layer);
     el("div", "th-arrow", layer).innerHTML = '<svg viewBox="0 0 60 66" width="60" height="66"><path d="M19 2h22v32h16L30 64 3 34h16z" fill="#2fd8ff" stroke="#e8fbff" stroke-width="3" stroke-linejoin="round"/></svg>';
-    const mine = cur;
-    timers = [setInterval(tick, 250), setInterval(() => mine.done(id).then((d) => { if (d && cur === mine) stop(); }).catch(() => {}), 2500)];
+    timers = [setInterval(tick, 250), setInterval(() => check(), 2000)];
     tick();
   }
 
-  window.GoFAStart = { chooseSpecies, playIntro, firstIntro, hasIntro, welcome, hints: { start, stop, get mission() { return cur && cur.id; } } };
+  window.GoFAStart = { chooseSpecies, playIntro, firstIntro, hasIntro, welcome, hints: { start, stop, has: (id) => !!CHAIN[id], get mission() { return cur && cur.id; } } };
 })();
