@@ -2850,7 +2850,8 @@
     { const ch = pressButton("button_menu_commander", 1837 + 86, 12 + 66, 172, 132, () => openCommander(), "Commander"); ch.id = "pRank"; ch.style.opacity = "0"; ch.style.pointerEvents = "none"; }   // shown instead of the portrait while a side panel is open (rankMode)
     xpBar(stage, XP_BAR_X, XP_BAR_Y);   // under the portrait, 98 px higher under the chevron
     [[2000, 72, "pBadge1", "Skill points to spend"], [2000, 326, "pBadge2", "A mission reward is ready"]].forEach(([bx, by, id, tip]) => { const b = el("div", { position: "absolute", left: bx - 21 + "px", top: by - 21 + "px", width: "42px", height: "42px", borderRadius: "21px", background: "#7fe619", boxShadow: "0 0 0 4px rgba(10,40,20,.55)", color: "#1c4a00", font: "bold 34px Klavika, system-ui, sans-serif", textAlign: "center", lineHeight: "42px", pointerEvents: "none", display: "none" }); b.id = id; b.title = tip; b.textContent = "!"; });   // the green ! on the commander (skill points) and the advisor (a tutorial reward is ready), as in Random2_t14
-    image("swiper_0", 0, 700); const ci = image("chat_icon_0", 18, 780, { click: () => openChat() }); ci.title = "Chat"; ci.onpointerenter = () => (ci.src = art("chat_icon_1")); ci.onpointerleave = () => (ci.src = art("chat_icon_0"));
+    // side tabs (measured on Final.PNG, Random2_t14 and Random2_t20: white panel x 0-72 / 1976-2047, y 772-915; chat ink x 6-67, y 818-868; wrench ink x 1984-2041, y 810-878). Both tabs are swiper_0; the right one is the same sprite mirrored (swiper_1 is the wider "lit" glow, not the right-hand tab).
+    image("swiper_0", 0, 714); const ci = image("chat_icon_0", -8, 801, { click: () => openChat() }); ci.title = "Chat"; ci.onpointerenter = () => (ci.src = art("chat_icon_1")); ci.onpointerleave = () => (ci.src = art("chat_icon_0"));
     topBar = [...stage.children].slice(nTop0);
     // planet name + resource rows (a layer of their own: the galaxy map hides it)
     planetLayer = el("div", { position: "absolute", left: 0, top: 0, width: W + "px", height: H + "px", pointerEvents: "none" }); const keep = stage; stage = planetLayer;
@@ -2861,7 +2862,7 @@
       text("", 244, y - 10, 36, "#ffffff").id = "pAmt" + i;
     });
     // side tabs, HQ label, clock
-    image("swiper_1", W - 119, 700); const wi = image("structurelist_icon_0", 1951, 763, { click: () => openStructureList() }); wi.title = "Structures"; wi.dataset.hint = "structures"; wi.onpointerenter = () => (wi.src = art("structurelist_icon_1")); wi.onpointerleave = () => (wi.src = art("structurelist_icon_0"));
+    image("swiper_0", W - 119, 714).style.transform = "scaleX(-1)"; const wi = image("structurelist_icon_0", 1957, 789, { click: () => openStructureList() }); wi.title = "Structures"; wi.dataset.hint = "structures"; wi.onpointerenter = () => (wi.src = art("structurelist_icon_1")); wi.onpointerleave = () => (wi.src = art("structurelist_icon_0"));
     image("structure-label_0", 602 - 92, 1080 - 97, { click: () => openStructure(1) }).id = "pHqLabel"; image("structure-label_icon_hq", 602 - 42, 1080 - 50).id = "pHqIcon";
     { const bl = image("button_systemview_big_0", 108 - 78, 1425 - 78, { click: () => pressThen(bl, "button_systemview_big", () => { if (sys) { sys.focusId = null; sys.pullBack = A().S.selected; } showView("system"); }) }); bl.title = "System view"; bl.dataset.hint = "system"; bl.onpointerenter = () => (bl.src = art("button_systemview_big_1")); bl.onpointerleave = () => (bl.src = art("button_systemview_big_0")); }
     stage = keep;
