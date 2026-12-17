@@ -98,7 +98,10 @@
     if (RK.cancel) RK.cancel(); const b0 = RK.vb, a0 = RK.va;
     RK.cancel = tween(MOTION.rank, "linear", (t) => { RK.vb = b0 + (on - b0) * EASE.outQuad(t); RK.va = a0 + (on - a0) * Math.min(1, t * MOTION.rank / MOTION.rankFade); rankApply(); });
   }
-  const rankSync = () => rankMode(panels.some((p) => p.rank));
+  const rankSync = () => { rankMode(panels.some((p) => p.rank)); backSync(); };
+  function backSync() {   // the system view button gives its place to a panel's Back button (Random_Structures / Random_ShipyardCarriers: no disc behind it)
+    const b = document.getElementById("pSysBtn"); if (b) b.style.visibility = panels.some((p) => p.back) ? "hidden" : "";
+  }
 
   /* ---- panel kit: the game's stretchable box (box-basic_*), measured on IMG_4226 (chat), IMG_4225 (dialog) and the Messages recording frame.
      Box corner = 64 x 64 (grey frame at 9..15, cyan line at 23..24, fill inside); edges are 4 x 64 slices; the serial-number strip (268 x 20) sits
@@ -1211,7 +1214,7 @@
     const big = type !== 1; image(SICON[type] || "headline_icon_structure", big ? 60 : 76, big ? 48 : 62, { parent: p.root });
     sp = { p, planet: p0.id, slot: st.slot, type, tab: 0, q: null, sig: "", body: null, draw: null, sel: null, qty: 1, qv: 0 };
     if (p3 && p3.focusOn) p3.focusOn(st.slot);   // the 3D planet zooms into this building (and back out on close)
-    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => p.close() }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb;
+    const bb = image("button_back_0", 32, 1348, { click: () => p.close() }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb; p.back = true; backSync();
     if (type === 2) { const cb = p.root.querySelector('img[title="Close"]'); if (cb) { cb.src = art("button_small_list_0"); cb.title = "Structures"; cb.onclick = () => { p.close(); openStructureList(); }; cb.onpointerenter = cb.onpointerleave = null; } }
     const tabs = type === 2 ? ["DETAIL", "SHIPS", "CARRIERS"] : type === 7 ? ["DETAIL", "RESEARCH"] : type === 8 ? ["DETAIL", "SCAN", "MISSIONS"] : type === 6 ? ["DETAIL", "TROOPS"] : type === 10 ? ["DETAIL", "TRADE"] : type === 11 ? ["DETAIL", "ARTIFACTS"] : ["DETAIL", "INFO"];
     // the body is rebuilt each second while a countdown runs: a click whose press and release straddled a rebuild was lost (2026-11-16, shipyard tabs and
@@ -1353,7 +1356,7 @@
     const a = A(), S = a.S, p0 = S.planets.get(S.selected); if (!p0 || sl) return;
     const p = panel({ rank: true, x: 748, y: 167, w: 1300, h: 1351, icon: "headline_icon_structure-list", title: "STRUCTURES", headY: 148, crossY: [623, 897, 1173], crossCenter: true, ref: "Random_Structures.PNG", onClose: () => { sl = null; } });
     sl = { p, planet: p0.id, sig: "", body: null, draw: null };
-    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => p.close() }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb;
+    const bb = image("button_back_0", 32, 1348, { click: () => p.close() }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.extra = bb; p.back = true; backSync();
     p.close0 = p.close; p.close = () => { bb.remove(); p.close0(); };
     sl.scrollTop = 0;
     sl.draw = () => {
@@ -1435,7 +1438,7 @@
   function openBuildList(planetId) {
     const a = A(); if (bl) return;
     const p = panel({ rank: true, x: 748, y: 167, w: 1300, h: 1351, icon: "headline_icon_structure-list", title: "NEW STRUCTURE", headY: 148, crossY: [623, 897, 1173], crossCenter: true, ref: "Random_Structures.PNG", onClose: () => { if (bl && bl.bb) bl.bb.remove(); bl = null; } });
-    const bb = image("button_back_0", 108 - 78, 1425 - 78, { click: () => { p.close(); openStructureList(); } }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40;
+    const bb = image("button_back_0", 32, 1348, { click: () => { p.close(); openStructureList(); } }); bb.title = "Back"; bb.dataset.hint = "close"; bb.onpointerenter = () => (bb.src = art("button_back_1")); bb.onpointerleave = () => (bb.src = art("button_back_0")); bb.style.zIndex = 40; p.back = true; backSync();
     bl = { p, planet: planetId, sig: "", body: null, bb, citadel: false, scrollTop: 0 };
     a.quoteJson("planet=" + planetId + "&dig=0").then((q) => { if (bl) { bl.citadel = !!(q && q.item); bl.sig = ""; } });   // the game offers a Citadel on citadel planets only
     bl.draw = () => {
@@ -2121,7 +2124,7 @@
     const home = a.S.planets.get(a.S.order[0]), own = home ? home.carriers.filter((c) => c.at === p.id && !c.moving).length : 0;
     image("fleets_icon_own", 74 - 30, 326 - 30, { parent: F, w: 60 }); text("OWN: ", 132, 302, 40, "#35b6e6", { textShadow: "none", lineHeight: "48px" }, F); text(String(own), 236, 302, 40, "#fff", { textShadow: "none", lineHeight: "48px" }, F);
     image("fleets_icon_friendly", 74 - 30, 392 - 30, { parent: F, w: 60 }); text("ALLIED: ", 132, 368, 40, "#b07cff", { textShadow: "none", lineHeight: "48px" }, F); text("0", 280, 368, 40, "#fff", { textShadow: "none", lineHeight: "48px" }, F);
-    const back = pressButton("button_back", 108, 1424, 156, 156, () => pp.close(), "Back", F); back.style.pointerEvents = "auto";
+    const back = pressButton("button_back", 110, 1426, 156, 156, () => pp.close(), "Back", F); back.style.pointerEvents = "auto";
     const pp = panel({ rank: true, x: 1020, y: 176, w: 996, h: 1328, icon: "headline_icon_planet", title: "PLANET", headY: 140, closeDx: 96, titleX: 230, crossY: [], onClose: () => sysUnfocus() });
     const rec = a.S.planets.get(p.id), go = (fn) => () => { fn(); };
     const target = () => ordersFor(p, a.S.planets.get(p.id) || rec, p.npc ? "pirate base" : (p.own && p.own.label) || "free");
@@ -2864,7 +2867,8 @@
     // side tabs, HQ label, clock
     image("swiper_0", W - 119, 714).style.transform = "scaleX(-1)"; const wi = image("structurelist_icon_0", 1957, 789, { click: () => openStructureList() }); wi.title = "Structures"; wi.dataset.hint = "structures"; wi.onpointerenter = () => (wi.src = art("structurelist_icon_1")); wi.onpointerleave = () => (wi.src = art("structurelist_icon_0"));
     image("structure-label_0", 602 - 92, 1080 - 97, { click: () => openStructure(1) }).id = "pHqLabel"; image("structure-label_icon_hq", 602 - 42, 1080 - 50).id = "pHqIcon";
-    { const bl = image("button_systemview_big_0", 108 - 78, 1425 - 78, { click: () => pressThen(bl, "button_systemview_big", () => { if (sys) { sys.focusId = null; sys.pullBack = A().S.selected; } showView("system"); }) }); bl.title = "System view"; bl.dataset.hint = "system"; bl.onpointerenter = () => (bl.src = art("button_systemview_big_1")); bl.onpointerleave = () => (bl.src = art("button_systemview_big_0")); }
+    // bottom left: the 156 px button_systemview (ring centre (109.5, 1425.5) on Final.PNG, ring 90 px wide: the same size as the Back button); the 190 px _big sprite was too large and sat 17 px off. A side panel with its own Back button takes its place (backSync).
+    { const bl = image("button_systemview_0", 32, 1348, { click: () => pressThen(bl, "button_systemview", () => { if (sys) { sys.focusId = null; sys.pullBack = A().S.selected; } showView("system"); }) }); bl.id = "pSysBtn"; bl.title = "System view"; bl.dataset.hint = "system"; bl.onpointerenter = () => (bl.src = art("button_systemview_1")); bl.onpointerleave = () => (bl.src = art("button_systemview_0")); }
     stage = keep;
     clockIcon = image("server_clock_icon", 262, 1466); text("", 330, 1472, 34, "#ffffff").id = "pClock";
     // reference overlay for alignment work
