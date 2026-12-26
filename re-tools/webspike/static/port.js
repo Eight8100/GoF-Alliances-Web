@@ -750,7 +750,7 @@
   const busyJobs = (x) => (Array.isArray(x) ? x.length > 0 : x instanceof Map ? x.size > 0 : !!x);
   const building = (t) => (pl) => pl.builds.some((b) => b.type === t);
   const HINT_WAIT = { 2: building(3), 3: building(1), 4: building(3), 5: building(2), 16: building(8), 19: building(6), 26: building(7), 29: building(10),
-    6: (pl) => busyJobs(pl.carrierJobs), 8: (pl) => busyJobs(pl.shipJobs), 11: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 12: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 14: (pl) => busyJobs(pl.shipJobs), 21: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 23: (pl) => pl.scans.some((x) => x.end > A().nowSrv()), 17: (pl) => busyJobs(pl.droneJobs), 18: (pl) => busyJobs(pl.droneJobs), 20: (pl) => busyJobs(pl.troopJobs), 28: (pl) => busyJobs(pl.research) };
+    6: (pl) => busyJobs(pl.carrierJobs), 51: (pl) => !pl.carriers.length && busyJobs(pl.carrierJobs), 8: (pl) => busyJobs(pl.shipJobs), 11: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 12: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 14: (pl) => busyJobs(pl.shipJobs), 21: (pl) => busyJobs(pl.shipJobs) || building(2)(pl), 23: (pl) => pl.scans.some((x) => x.end > A().nowSrv()), 17: (pl) => busyJobs(pl.droneJobs), 18: (pl) => busyJobs(pl.droneJobs), 20: (pl) => busyJobs(pl.troopJobs), 28: (pl) => busyJobs(pl.research) };
   const FLIGHT_WAIT = [10, 11, 12, 14, 18, 21, 24, 51];   // these missions rest while a carrier is on its way
   const hintCargo = new Set();   // carriers that were loaded with cargo here (the client has no cargo field); the arrows for "deliver" need it
   function hintInfo() {   // facts for the arrows of the missions that take several trips through the menus
@@ -759,11 +759,11 @@
     const on = (t) => (home.ships.find((x) => x.type === t) || {}).count || 0, sum = (t) => on(t) + home.carriers.reduce((n, c) => n + aboard(c, t), 0);
     for (const id of [...hintCargo]) { const c = home.carriers.find((x) => x.id === id); if (!c || away(c)) hintCargo.delete(id); }
     const atHome = (c) => !c.at || c.at === home.id, here = idle.filter(atHome);   // the colonise order leaves the carrier at the new planet
-    return { carrier: here.some((c) => c.ships.some((x) => x.count > 0)), away: idle.length > 0 && here.length === 0, fighters: sum(1), armed: Math.max(0, ...here.map((c) => aboard(c, 1))), freighter: sum(8) > 0, drones: (home.resources.find((r) => r.type === 5) || {}).amount || 0, yard: Math.max(0, ...home.structures.filter((x) => x.type === 2).map((x) => x.level)), cargo: idle.some((c) => hintCargo.has(c.id)) };
+    return { outer: S.selected > 1e9, carriers: home.carriers.length, carrier: here.some((c) => c.ships.some((x) => x.count > 0)), away: idle.length > 0 && here.length === 0, fighters: sum(1), armed: Math.max(0, ...here.map((c) => aboard(c, 1))), freighter: sum(8) > 0, drones: (home.resources.find((r) => r.type === 5) || {}).amount || 0, yard: Math.max(0, ...home.structures.filter((x) => x.type === 2).map((x) => x.level)), cargo: idle.some((c) => hintCargo.has(c.id)) };
   }
-  // the first mission the panel would show (ready, else first open) and whether the arrows can lead through it (49, the level 20, has none; 37 needs a skill point)
+  // the first mission the panel would show (ready, else first open) and whether the arrows can lead through it (49, the level 20, has none and is listed last; 37 needs a skill point)
   const nextMission = (list) => list.find((x) => x.done && !x.claimed) || list.find((x) => !x.claimed && !blocked(x.id));
-  const blocked = (id) => id === 37 && !(A().S.skillPoints > 0);
+  const blocked = (id) => id === 49 || (id === 37 && !(A().S.skillPoints > 0));   // 49 (level 20) comes by itself: it must not hold up the ones after it
   function startHints(id) {   // the arrows of the running mission (start.js); they rest while its order runs and end when it is done. id 0: "next up" (advisor, GET REWARD, START)
     const H = window.GoFAStart; if (!H) return;
     if (!hintsOn()) return H.hints.stop();
@@ -2186,7 +2186,7 @@
       const badge = docked ? image("fleets_icon_own", x - 42, y - r - 42 + 0.2 * r, { parent: sys.items }) : null;
       if (badge) badge.title = docked + " carrier" + (docked > 1 ? "s" : "") + " stationed here";
       sys.marks.push({ ball, nmEl, owEl, i, badge });
-      ball.dataset.hint = (p.mine ? "planet:own " + (p.id === a.S.order[0] ? "planet:home" : "planet:colony") : "planet:" + (p.npc ? "pirate" : ((p.own && p.own.label) || "free") === "free" ? "free" : "other"));   // the tutorial arrows
+      ball.dataset.hint = (p.mine ? "planet:own " + (p.id === a.S.order[0] ? "planet:home" : p.id > 1e9 ? "planet:start" : "planet:colony") : "planet:" + (p.npc ? "pirate" : ((p.own && p.own.label) || "free") === "free" ? "free" : "other"));   // the tutorial arrows
       ball.onclick = async () => {
         if (sys.layout) { sysFocus(i, p); return; }   // 3D: the game's planet focus (camera flies in, PLANET side panel)
         if (p.mine) { a.S.selected = p.id; try { await a.refreshPlanets([p.id]); } catch (e) { /* the poll catches up */ } showView("planet"); return; }
@@ -2380,7 +2380,7 @@
           text(":", ix + 110, R + 88, 38, "#27d0f0", T, I); text(kfmt(cnt), nx, R + 88, 38, "#d9a21c", { ...T, width: "0px", transform: "translateX(-50%)" }, I);
         });
         [778, 1090, 1418, 1747].forEach((x) => el("div", { position: "absolute", left: x + "px", top: R + 33 + "px", width: "2px", height: "108px", background: "rgba(220,235,245,.55)" }, I));
-        pressButton("button_next", 1867, R + 86, 156, 156, () => go(id), "Open", I);
+        pressButton("button_next", 1867, R + 86, 156, 156, () => go(id), "Open", I).dataset.hint = i === 0 ? "list:home" : "list:other";
         image("line-blue_corner_list", 7, R + 169 - 100, { parent: I }); hline(I, 39, R + 169, 1924);
         const hit = el("div", { position: "absolute", left: "0px", top: R + "px", width: "1760px", height: "169px", cursor: "pointer" }, I); hit.onclick = () => go(id);
       });

@@ -188,6 +188,8 @@
   const RETURN = ["system", "planet:home", "row:relocate", "confirm"];   // the colonise order leaves the carrier at the new planet: first bring it home (the shipyard, the troops and the freighters are there)
   const HOMEFIRST = (i, chain) => (i.away ? RETURN : chain);
   const SEND = (...more) => ["system", ...more, "confirm"];   // system view -> a planet -> its row -> the carrier row's button
+  const BACKHOME = ["planet:own", "row:view", "menu_planetlist", "list:home"];   // from a planet beyond the jumpgate: the planet list, the home planet
+  const ANYWHERE = [0, 37, 51];   // these work from any planet; the others need the home system
   const CHAIN = {
     0: ["advisor"],
     2: build(3), 3: [...HOME, "structures", "up:1"], 4: [...HOME, "structures", "up:3"], 5: build(2),
@@ -203,6 +205,8 @@
     24: (i) => (i.carrier ? inside(8, "tab:MISSIONS", "mission", "confirm") : LOAD("loadok", "load:s1")),
     26: build(7), 28: inside(7, "tab:RESEARCH", "research"), 29: build(10),
     30: inside(10, "tab:TRADE", "confirm"), 37: ["commander", "tab:SKILLS", "skill"], 42: ["system", "jumpgate"],
+    // the jump: the gate leads to the start planet's screen; from there its system view, the start planet, RELOCATE FLEET and a carrier's button (no carrier left: a new one first)
+    51: (i) => (i.carriers ? ["system", "jumpgate", "planet:start", "row:relocate", "confirm"] : i.outer ? BACKHOME : inside(2, "tab:CARRIERS", "unit:c:1", "confirm")),
   };
   const OUT = ["small_close", "close"];   // the X / back button of a panel or screen that covers what the chain needs (the back button is preferred)
   const PANEL = ["start", "reward"];   // inside the TUTORIAL MISSIONS panel (it covers the screen, so only its own buttons count)
@@ -212,7 +216,7 @@
     const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
     return top && (top === e || e.contains(top)) ? r : null;
   }
-  const chainOf = (id) => { const c = CHAIN[id]; return typeof c === "function" ? c(cur.info ? cur.info() : {}) : c; };
+  const chainOf = (id) => { const c = CHAIN[id]; const i = cur.info ? cur.info() : {}; return i.outer && !ANYWHERE.includes(id) ? BACKHOME : typeof c === "function" ? c(i) : c; };
   const clippedIn = (e) => {   // inside a scrolling list but outside what it shows: its list and how far to scroll to centre it
     const v = e.closest(".pscroll"); if (!v) return null;
     const r = e.getBoundingClientRect(), vr = v.getBoundingClientRect(); if (!r.width || !vr.width) return null;
